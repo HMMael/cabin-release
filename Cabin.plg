@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.05.1830"
+        version="2026.12.05.1900"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.05.1830
+###2026.12.05.1900
+- Quick actions moved from the top bar to the bottom of the sidebar (same dots button, now with a label); the panel opens above it.
 - New: an iPhone-style tab bar along the bottom on phones, with four tabs you pick in Settings → Cabin and a More tab that slides up the whole menu.
 - Dashboard tiles: when a service can't be reached the tile now says why (nothing listening, timed out), and addresses pointing at this server are retried on 127.0.0.1.
 - New Dashboard tiles: Immich (photos, videos, library size), Duplicati (each backup job's last and next run, red when one fails), Cloudflare Tunnel (connected or down, number of links), Nimbus (running, with an open button) and Quick links (a grid of your apps). Set them up in Settings → Cabin → Dashboard tiles; keys and passwords stay on the server and never reach the browser.
@@ -67,10 +68,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.1830" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.1900" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.1830" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.1900" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -408,7 +409,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>document.documentElement.classList.add(...<?= json_encode($cabinClasses) ?>);</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.05.1830', -4) === '-dev'): ?>
+<?php if (substr('2026.12.05.1900', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -430,7 +431,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.05.1830: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.05.1900: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -4621,8 +4622,8 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin.js <<'CABIN_PLUGIN_EOF'
     if (crumb) crumb.after(tools);
     else header.prepend(tools);
 
-    // Quick actions: behind one button in the top bar (a small panel opens under it) while the
-    // sidebar shows; back in the menu otherwise, where Unraid and the theme expect them.
+    // Quick actions: behind one button at the bottom of the sidebar (a small panel opens above
+    // it) while the sidebar shows; back in the menu otherwise, where Unraid and the theme expect them.
     const home = actions ? actions.parentNode : null;
     let toggle = null;
     let panel = null;
@@ -4633,11 +4634,13 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin.js <<'CABIN_PLUGIN_EOF'
       toggle.setAttribute('aria-label', 'Quick actions');
       toggle.setAttribute('aria-expanded', 'false');
       toggle.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="5" r="1.5"/><circle cx="12" cy="5" r="1.5"/><circle cx="19" cy="5" r="1.5"/><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/><circle cx="5" cy="19" r="1.5"/><circle cx="12" cy="19" r="1.5"/><circle cx="19" cy="19" r="1.5"/></svg>';
+      toggle.append(element('span', 'cabin-qa-label', 'Quick actions'));
       panel = element('div', 'cabin-qa-panel');
       panel.hidden = true;
       const wrap = element('div', 'cabin-qa');
-      wrap.append(toggle, panel);
-      tools.append(wrap);
+      wrap.append(panel, toggle);
+      // At the bottom of the sidebar; the panel opens above the button.
+      menu.append(wrap);
       const close = function () { panel.hidden = true; toggle.setAttribute('aria-expanded', 'false'); };
       toggle.addEventListener('click', function (event) {
         event.stopPropagation();
@@ -10543,8 +10546,9 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
     display: none;
 }
 
-/* Top bar tools only show beside a sidebar. */
-.cabin-tools {
+/* Top bar tools and the sidebar's Quick actions row only show with the sidebar. */
+.cabin-tools,
+.cabin-qa {
     display: none;
 }
 
@@ -10722,45 +10726,58 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
             background: var(--tp-danger);
         }
 
-        /* Quick actions: one button in the top bar; Unraid's buttons in a small panel under it. */
-        & .cabin-qa {
+        /* Quick actions: one row at the bottom of the sidebar; Unraid's buttons in a small panel
+           that opens above it. */
+        & #menu > .cabin-qa {
             position: relative;
+            display: block;
+            flex: none;
+            margin-top: auto;
+            padding-top: 1.2rem;
+            border-top: 1px solid var(--tp-sidebar-line);
         }
 
-        & .cabin-qa-toggle {
-            display: grid;
-            place-items: center;
-            width: 3.6rem;
-            height: 3.6rem;
+        & #menu .cabin-qa-toggle {
+            display: flex;
+            align-items: center;
+            gap: 1.2rem;
+            width: 100%;
+            height: auto;
             min-width: 0;
             margin: 0;
-            padding: 0;
+            padding: 1rem 1.4rem;
             box-sizing: border-box;
-            border: 1px solid var(--tp-border);
+            border: 0;
             border-radius: 10px;
-            color: var(--tp-muted);
-            background: var(--tp-elevated);
+            color: color-mix(in srgb, var(--tp-custom-header-text, var(--tp-text)) 72%, transparent);
+            font: 500 1.4rem/1.2 var(--tp-font-body, inherit);
+            text-align: left;
+            text-transform: none;
+            letter-spacing: normal;
+            background: none;
             box-shadow: none;
             cursor: pointer;
         }
 
-        & .cabin-qa-toggle:hover,
-        & .cabin-qa-toggle[aria-expanded="true"] {
-            border-color: var(--tp-input-border);
-            color: var(--tp-text);
-            background: var(--tp-subtle);
+        & #menu .cabin-qa-toggle:hover,
+        & #menu .cabin-qa-toggle[aria-expanded="true"] {
+            color: var(--tp-custom-header-text, var(--tp-text));
+            background: color-mix(in srgb, var(--tp-custom-header-text, var(--tp-text)) 8%, transparent);
             transform: none;
         }
 
-        & .cabin-qa-toggle svg {
+        & #menu .cabin-qa-toggle svg {
+            flex: none;
             width: 1.8rem;
             height: 1.8rem;
         }
 
-        & .cabin-qa-panel {
+        & #menu .cabin-qa-panel {
             position: absolute;
-            top: calc(100% + 0.8rem);
+            bottom: calc(100% + 0.6rem);
+            left: 0;
             right: 0;
+            box-sizing: border-box;
             z-index: 1000;
             padding: 1rem;
             border: 1px solid var(--tp-border);
@@ -10769,13 +10786,14 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
             box-shadow: var(--tp-shadow-lg);
         }
 
-        & .cabin-qa-panel[hidden] {
+        & #menu .cabin-qa-panel[hidden] {
             display: none;
         }
 
-        & #header .cabin-qa-panel .nav-tile.right {
-            display: grid;
-            grid-template-columns: repeat(5, 3.8rem);
+        & #menu .cabin-qa-panel .nav-tile.right {
+            display: grid !important;
+            grid-template-columns: repeat(auto-fill, 3.8rem);
+            justify-content: start;
             gap: 0.6rem;
             position: static;
             width: auto;
@@ -10787,26 +10805,26 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
             box-shadow: none;
         }
 
-        & #header .cabin-qa-panel .nav-tile.right:before,
-        & #header .cabin-qa-panel .nav-tile.right > :is(.usage-bar, .tp-usage) {
+        & #menu .cabin-qa-panel .nav-tile.right:before,
+        & #menu .cabin-qa-panel .nav-tile.right > :is(.usage-bar, .tp-usage) {
             display: none;
         }
 
-        & #header .cabin-qa-panel .nav-tile.right :is(.nav-item, .nav-user) {
+        & #menu .cabin-qa-panel .nav-tile.right :is(.nav-item, .nav-user) {
             display: block;
             margin: 0;
             padding: 0;
         }
 
-        & #header .cabin-qa-panel .nav-tile.right .nav-user:empty {
+        & #menu .cabin-qa-panel .nav-tile.right .nav-user:empty {
             display: none;
         }
 
-        & #header .cabin-qa-panel .nav-tile.right :is(.nav-item, .nav-user):after {
+        & #menu .cabin-qa-panel .nav-tile.right :is(.nav-item, .nav-user):after {
             display: none;
         }
 
-        & #header .cabin-qa-panel .nav-tile.right :is(.nav-item, .nav-user) a {
+        & #menu .cabin-qa-panel .nav-tile.right :is(.nav-item, .nav-user) a {
             display: grid;
             place-items: center;
             width: 3.8rem;
@@ -10822,14 +10840,14 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
             background: var(--tp-subtle);
         }
 
-        & #header .cabin-qa-panel .nav-tile.right :is(.nav-item, .nav-user) a:hover,
-        & #header .cabin-qa-panel .nav-tile.right :is(.nav-item, .nav-user) a:focus-visible {
+        & #menu .cabin-qa-panel .nav-tile.right :is(.nav-item, .nav-user) a:hover,
+        & #menu .cabin-qa-panel .nav-tile.right :is(.nav-item, .nav-user) a:focus-visible {
             border-color: var(--tp-input-border);
             color: var(--tp-text);
             background: var(--tp-elevated);
         }
 
-        & #header .cabin-qa-panel .nav-tile.right :is(.nav-item, .nav-user) a span {
+        & #menu .cabin-qa-panel .nav-tile.right :is(.nav-item, .nav-user) a span {
             display: none;
         }
 
@@ -24278,7 +24296,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.05.1830 is installed."
+echo "Cabin 2026.12.05.1900 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
