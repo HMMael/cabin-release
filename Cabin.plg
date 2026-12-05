@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.05.2350"
+        version="2026.12.06.0000"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.05.2350
+###2026.12.06.0000
+- Apps, Mac App Store view: short shelves now spread across all three columns; the Info panel's icon is no longer cut off under the CLOSE bar, and is a rounded App Store icon with a blue Install button.
 - Apps, Mac App Store view: sections are sideways-scrolling shelves three rows deep with arrows beside See All; Spotlight is one carousel of large banners, each with its app's icon blurred behind it; installed apps say Open; the search bar has a frosted backing when pinned.
 - Apps page in a Mac App Store style (new default): a sidebar with an icon for each category, Spotlight apps as large coloured banners, and every other app as a compact row with a Get button (Update when there is one, Open when installed). Click an app for its details. Settings → Cabin → Apps page switches back to cards.
 - Apps page: room between each icon and its name, "See All ›" at the right of each row instead of SHOW MORE, thin row scroll bars, and an App Store-style category sidebar.
@@ -83,10 +84,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.2350" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.06.0000" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.2350" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.06.0000" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -443,7 +444,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(($cabin['docker_view'] ?? 'compact') === 'full' ? 'full' : 'compact') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.05.2350', -4) === '-dev'): ?>
+<?php if (substr('2026.12.06.0000', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -465,7 +466,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.05.2350: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.06.0000: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -4606,6 +4607,15 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-apps.js <<'CABIN_PLUGIN_EOF'
       const line = shelf.previousElementSibling;
       if (!line || !line.classList.contains('ca_homeTemplatesLine2')) return;
       shelf.dataset.cabinNav = '1';
+      // As many rows (up to three) as the apps need to fill the shelf's width, so a short list
+      // spreads across all columns instead of leaving the right side empty.
+      const rows = function () {
+        const columns = window.innerWidth <= 700 ? 1 : window.innerWidth <= 1100 ? 2 : 3;
+        const count = Array.from(shelf.children).filter(function (cell) { return cell.offsetParent !== null || cell.getClientRects().length; }).length;
+        shelf.style.setProperty('--cabin-rows', String(Math.max(1, Math.min(3, Math.ceil(count / columns)))));
+      };
+      rows();
+      window.addEventListener('resize', rows);
       const nav = document.createElement('span');
       nav.className = 'cabin-shelf-nav';
       const make = function (label, sign, text) {
@@ -13207,7 +13217,7 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
     & .ca_homeTemplates.cabin-ca-list:not(.cabin-ca-banners) {
         grid-auto-flow: column;
         grid-template-columns: none;
-        grid-template-rows: repeat(3, auto);
+        grid-template-rows: repeat(var(--cabin-rows, 3), auto);
         grid-auto-columns: calc((100% - 2 * 3.2rem) / 3);
         overflow-x: auto !important;
         overflow-y: hidden !important;
@@ -13569,6 +13579,56 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
     background: color-mix(in srgb, var(--tp-bg) 82%, transparent);
     -webkit-backdrop-filter: saturate(1.4) blur(14px);
     backdrop-filter: saturate(1.4) blur(14px);
+}
+
+/* Apps, Mac App Store view: the app's Info panel. The icon sat partly under the bar with CLOSE;
+   it now starts below it, as a rounded App Store icon, and Install is the blue App Store button. */
+:root.cabin-apps-mac:is(.Theme--black, .Theme--white) {
+    & .ca_popupIconArea {
+        height: auto !important;
+        min-height: 0 !important;
+        padding-top: 2rem !important;
+        overflow: visible !important;
+    }
+
+    & img.popupIcon {
+        width: 12.8rem !important;
+        height: 12.8rem !important;
+        margin-top: 0 !important;
+        padding: 0 !important;
+        border-radius: 22.5% !important;
+        background: #ffffff;
+        box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06), 0 6px 18px rgb(0 0 0 / 0.18);
+        object-fit: cover;
+    }
+
+    & i.popupIcon {
+        padding-top: 0 !important;
+    }
+
+    & .popupName {
+        max-height: none !important;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+    }
+
+    & :is(.actionsPopup:not(.popupStickyActions > *), .popupStickyActions > .actionsInstall).caButton,
+    & :is(.actionsPopup:not(.popupStickyActions > *), .popupStickyActions > .actionsInstall).caButton:hover {
+        border-color: transparent !important;
+        color: #ffffff !important;
+        font-weight: 700;
+        background: #0a84ff !important;
+    }
+
+    &.cabin-accent-set :is(.actionsPopup:not(.popupStickyActions > *), .popupStickyActions > .actionsInstall).caButton {
+        color: var(--tp-primary-text) !important;
+        background: var(--tp-primary) !important;
+    }
+
+    & .popupDescriptionArea,
+    & .popupDescription {
+        line-height: 1.6 !important;
+    }
 }
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/styles/enhance.css <<'CABIN_PLUGIN_EOF'
@@ -26594,7 +26654,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.05.2350 is installed."
+echo "Cabin 2026.12.06.0000 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
