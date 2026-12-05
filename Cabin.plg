@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.05.1300"
+        version="2026.12.05.1330"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.05.1300
+###2026.12.05.1330
+- Fixed: background and login photos now upload. They are shrunk in the browser to 2560 pixels first, and sent the way Unraid accepts (a multipart upload never reached the server).
 - Fixed: the server badge in the header was white-on-white in Dark mode; it is now a neutral circle.
 - Fixed: background photo upload could hang on "Uploading…"; it now shows progress and says exactly what went wrong.
 - Flat look: the coloured glows under accent buttons and badges are gone.
@@ -53,10 +54,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.1300" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.1330" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.1300" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.1330" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -369,7 +370,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <?php if ($cabinClasses): ?>
 <script>document.documentElement.classList.add(...<?= json_encode($cabinClasses) ?>);</script>
 <?php endif; ?>
-<?php if (substr('2026.12.05.1300', -4) === '-dev'): ?>
+<?php if (substr('2026.12.05.1330', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -391,7 +392,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.05.1300: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.05.1330: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -577,7 +578,7 @@ _(Background colour)_:
 _(Background photo)_:
 : <span class="cabin-photo"><img id="cabin-photo-ui" alt="" src="<?= cabin_background_file('ui') !== '' ? '/plugins/Cabin/include/background.php?kind=ui&amp;v=' . filemtime(cabin_background_file('ui')) : '' ?>"<?= cabin_background_file('ui') === '' ? ' hidden' : '' ?>><input type="file" accept="image/jpeg,image/png,image/webp" aria-label="_(Choose a background photo)_" onchange="cabinUpload('ui', this)"><input type="button" value="_(Remove)_" onclick="cabinRemove('ui')"><span class="cabin-photo-status" id="cabin-photo-ui-status" role="status"></span></span>
 
-> A JPEG, PNG or WebP up to 8 MB, saved on the flash drive. It shows behind every page; cards stay
+> A JPEG, PNG or WebP photo, shrunk to 2560 pixels and saved on the flash drive. It shows behind every page; cards stay
 > solid on top of it.
 
 _(Photo dimming)_:
@@ -604,7 +605,7 @@ _(Login colour)_:
 _(Login photo)_:
 : <span class="cabin-photo"><img id="cabin-photo-login" alt="" src="<?= cabin_background_file('login') !== '' ? '/plugins/Cabin/include/background.php?kind=login&amp;v=' . filemtime(cabin_background_file('login')) : '' ?>"<?= cabin_background_file('login') === '' ? ' hidden' : '' ?>><input type="file" accept="image/jpeg,image/png,image/webp" aria-label="_(Choose a login photo)_" onchange="cabinUpload('login', this)"><input type="button" value="_(Remove)_" onclick="cabinRemove('login')"><span class="cabin-photo-status" id="cabin-photo-login-status" role="status"></span></span>
 
-> The login page is sent before you sign in, with the photo inside it: a photo under 1 MB keeps it quick.
+> Shrunk to 2560 pixels before it is saved, since the login page carries the photo inside it.
 </div>
 
 _(Animations)_:
@@ -647,13 +648,15 @@ function cabinToken() {
   return field ? field.value : '';
 }
 /**
- * Sends a form to background.php and calls done(answer) with its JSON answer, or with
- * {error} describing what went wrong (no answer, HTTP status, a page instead of JSON).
+ * Sends fields to background.php as a URL-encoded form (Unraid never passes a multipart body on
+ * to a plugin's PHP) and calls done(answer) with its JSON answer, or with {error} describing what
+ * went wrong (no answer, HTTP status, a page instead of JSON).
  */
-function cabinPost(data, status, done) {
-  data.append('csrf_token', cabinToken());
+function cabinPost(fields, status, done) {
+  fields.csrf_token = cabinToken();
   var request = new XMLHttpRequest();
   request.open('POST', '/plugins/Cabin/include/background.php');
+  request.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
   request.timeout = 120000;
   request.upload.onprogress = function (event) {
     if (event.lengthComputable && status) status.textContent = 'Uploading… ' + Math.round(event.loaded / event.total * 100) + '%';
@@ -662,7 +665,7 @@ function cabinPost(data, status, done) {
     var answer = null;
     try { answer = JSON.parse(request.responseText); } catch (e) {}
     if (!answer) {
-      var hint = request.status === 413 ? 'The server refused the size of the file.'
+      var hint = request.status === 413 ? 'The server refused the size of the photo.'
         : request.responseText.trim() === '' ? 'The server sent an empty answer (the session may have expired: reload the page and try again).'
         : 'The server answered with HTTP ' + request.status + '.';
       answer = { error: hint };
@@ -671,34 +674,60 @@ function cabinPost(data, status, done) {
   };
   request.onerror = function () { done({ error: 'The server could not be reached.' }); };
   request.ontimeout = function () { done({ error: 'The upload took too long and was stopped.' }); };
-  request.send(data);
+  request.send(new URLSearchParams(fields).toString());
+}
+/**
+ * Shrinks a photo in the browser to at most 2560 pixels on its long side, as a JPEG small enough
+ * to send quickly (and to write into the login page), and calls done(base64) or done('', error).
+ */
+function cabinShrink(file, done) {
+  var image = new Image();
+  var url = URL.createObjectURL(file);
+  image.onload = function () {
+    URL.revokeObjectURL(url);
+    var scale = Math.min(1, 2560 / Math.max(image.naturalWidth, image.naturalHeight));
+    var canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    var context = canvas.getContext('2d');
+    context.fillStyle = '#000000';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    var quality = 0.85;
+    var encode = function () {
+      var data = canvas.toDataURL('image/jpeg', quality).split(',')[1] || '';
+      if (data.length > 1800000 && quality > 0.5) { quality -= 0.1; encode(); return; }
+      done(data);
+    };
+    encode();
+  };
+  image.onerror = function () { URL.revokeObjectURL(url); done('', 'That file could not be read as a photo.'); };
+  image.src = url;
 }
 /** Sends a photo to the server (saved on the flash drive at once, no "Apply" needed). */
 function cabinUpload(kind, input) {
   var file = input.files && input.files[0];
   var status = document.getElementById('cabin-photo-' + kind + '-status');
   if (!file) return;
-  if (file.size > 8 * 1024 * 1024) { status.textContent = 'That photo is larger than 8 MB.'; input.value = ''; return; }
-  var data = new FormData();
-  data.append('kind', kind);
-  data.append('file', file);
-  status.textContent = 'Uploading…';
-  cabinPost(data, status, function (answer) {
+  if (file.size > 40 * 1024 * 1024) { status.textContent = 'That photo is larger than 40 MB.'; input.value = ''; return; }
+  status.textContent = 'Preparing…';
+  cabinShrink(file, function (data, error) {
     input.value = '';
-    if (answer.error) { status.textContent = answer.error; return; }
-    var img = document.getElementById('cabin-photo-' + kind);
-    img.src = answer.url;
-    img.hidden = false;
-    status.textContent = 'Saved. Choose "Photo" above and press Apply to use it.';
+    if (!data) { status.textContent = error || 'That file could not be read as a photo.'; return; }
+    status.textContent = 'Uploading…';
+    cabinPost({ kind: kind, data: data }, status, function (answer) {
+      if (answer.error) { status.textContent = answer.error; return; }
+      var img = document.getElementById('cabin-photo-' + kind);
+      img.src = answer.url;
+      img.hidden = false;
+      status.textContent = 'Saved. Choose "Photo" above and press Apply to use it.';
+    });
   });
 }
 /** Deletes the saved photo of one kind. */
 function cabinRemove(kind) {
   var status = document.getElementById('cabin-photo-' + kind + '-status');
-  var data = new FormData();
-  data.append('kind', kind);
-  data.append('remove', '1');
-  cabinPost(data, null, function (answer) {
+  cabinPost({ kind: kind, remove: '1' }, null, function (answer) {
     if (answer.error) { status.textContent = answer.error; return; }
     var img = document.getElementById('cabin-photo-' + kind);
     img.hidden = true;
@@ -2969,14 +2998,17 @@ cat > /usr/local/emhttp/plugins/Cabin/include/background.php <<'CABIN_PLUGIN_EOF
 <?php
 // Cabin: serves the background photo chosen on the settings page.
 //   GET  ?kind=ui|login   the saved image, or 404
-//   POST kind=ui|login, file=<image>   saves a new photo (JPEG, PNG or WebP, up to 8 MB)
+//   POST kind=ui|login, data=<base64>  saves a new photo (JPEG, PNG or WebP, up to 4 MB)
 //   POST kind=ui|login, remove=1       deletes it
+// The POSTs are URL-encoded forms: a multipart body never reaches this file on Unraid, because
+// its login check in front of it waits for that body for ever (found by Aurora Theme). The settings
+// page shrinks the photo in the browser first (2560 px, JPEG), so it stays small.
 // Unraid checks its csrf_token on every POST before this file runs. The photos live on the
 // flash drive (/boot/config/plugins/Cabin/background-<kind>.<ext>), so they survive a reboot.
 require_once __DIR__ . '/accent.php';
 
 const CABIN_BG_DIR = '/boot/config/plugins/Cabin';
-const CABIN_BG_MAX = 8 * 1024 * 1024;
+const CABIN_BG_MAX = 4 * 1024 * 1024;
 const CABIN_BG_TYPES = [IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_WEBP => 'webp'];
 
 $kind = (string) ($_REQUEST['kind'] ?? '');
@@ -3022,22 +3054,18 @@ if (!empty($_POST['remove'])) {
     exit;
 }
 
-$upload = $_FILES['file'] ?? null;
-$code = is_array($upload) ? (int) ($upload['error'] ?? UPLOAD_ERR_NO_FILE) : UPLOAD_ERR_NO_FILE;
-if ($code === UPLOAD_ERR_INI_SIZE || $code === UPLOAD_ERR_FORM_SIZE) {
-    cabin_bg_fail(413, 'The photo is larger than this server accepts (' . ini_get('upload_max_filesize') . '). Choose a smaller one.');
-}
-if ($code !== UPLOAD_ERR_OK || !is_uploaded_file($upload['tmp_name'])) {
-    error_log("Cabin: background upload failed, PHP upload error $code");
-    cabin_bg_fail(400, "No photo was received (upload error $code). Choose a JPEG, PNG or WebP file.");
-}
-if (($upload['size'] ?? 0) > CABIN_BG_MAX) cabin_bg_fail(413, 'The photo is larger than 8 MB. Choose a smaller one.');
-$info = @getimagesize($upload['tmp_name']);
+$data = (string) ($_POST['data'] ?? '');
+if ($data === '') cabin_bg_fail(400, 'No photo was received. Choose a JPEG, PNG or WebP file.');
+// Base64 makes 4 characters of 3 bytes.
+if (strlen($data) > intdiv(CABIN_BG_MAX + 2, 3) * 4) cabin_bg_fail(413, 'The photo is larger than 4 MB, even after shrinking. Choose a smaller one.');
+$bytes = base64_decode($data, true);
+if (!is_string($bytes) || $bytes === '') cabin_bg_fail(400, 'The photo arrived damaged. Try again.');
+$info = @getimagesizefromstring($bytes);
 $ext = is_array($info) ? (CABIN_BG_TYPES[$info[2]] ?? '') : '';
 if ($ext === '') cabin_bg_fail(415, 'That file is not a JPEG, PNG or WebP image.');
 if (!is_dir(CABIN_BG_DIR)) @mkdir(CABIN_BG_DIR, 0755, true);
 cabin_bg_clear($kind);
-if (!move_uploaded_file($upload['tmp_name'], CABIN_BG_DIR . "/background-$kind.$ext")) cabin_bg_fail(500, 'The photo could not be saved to the flash drive.');
+if (file_put_contents(CABIN_BG_DIR . "/background-$kind.$ext", $bytes) === false) cabin_bg_fail(500, 'The photo could not be saved to the flash drive.');
 echo json_encode(['saved' => true, 'width' => $info[0], 'height' => $info[1], 'url' => "/plugins/Cabin/include/background.php?kind=$kind&v=" . time()]);
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/include/check-update.php <<'CABIN_PLUGIN_EOF'
@@ -22539,7 +22567,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.05.1300 is installed."
+echo "Cabin 2026.12.05.1330 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
