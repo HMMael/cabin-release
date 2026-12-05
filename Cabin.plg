@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.05.2310"
+        version="2026.12.05.2320"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.05.2310
+###2026.12.05.2320
+- Apps page: room between each icon and its name, "See All ›" at the right of each row instead of SHOW MORE, thin row scroll bars, and an App Store-style category sidebar.
 - Apps page: App Store-style cards: rounded app icons, softer cards, bolder names, a caption-style category and a GET-style Info button. Settings → Cabin → Apps page.
 - Shares page in a Finder style: folders in a grid with a protection dot and size; click one for its details (size, free, storage, SMB/NFS, health) with Open, Settings and Compute size; double-click opens it in the File Manager. Icons / List switches back to Unraid's table. Settings → Cabin → Shares page.
 - Uptime in the top bar, next to the CPU and RAM meters.
@@ -80,10 +81,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.2310" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.2320" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.2310" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.2320" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -434,7 +435,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(($cabin['docker_view'] ?? 'compact') === 'full' ? 'full' : 'compact') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.05.2310', -4) === '-dev'): ?>
+<?php if (substr('2026.12.05.2320', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -456,7 +457,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.05.2310: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.05.2320: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -12834,6 +12835,97 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
         font-size: 2.2rem;
         font-weight: 700;
         letter-spacing: -0.02em;
+    }
+}
+
+/* Apps, App Store style (second pass, after a look at the real page). */
+:root.cabin-apps-store:is(.Theme--black, .Theme--white) {
+    /* A little room between the icon and the app's name. */
+    & .ca_iconArea img.ca_displayIcon {
+        width: 7.2rem !important;
+        height: 7.2rem !important;
+    }
+
+    /* Section headers: the line under the title is a quiet caption, and SHOW MORE becomes a
+       "See All" link at the row's right, as in the App Store. */
+    & .ca_homeTemplatesLine2 {
+        display: flex;
+        align-items: baseline;
+        gap: 2rem;
+        color: var(--tp-muted);
+        font-size: 1.4rem;
+    }
+
+    & .ca_homeTemplatesLine2 .homeMore {
+        flex: none;
+        margin-left: auto;
+        color: transparent !important;
+        font-size: 0;
+        cursor: pointer;
+    }
+
+    & .ca_homeTemplatesLine2 .homeMore::before {
+        color: var(--tp-text);
+        font-size: 1.45rem;
+        font-weight: 600;
+        content: "See All";
+    }
+
+    & .ca_homeTemplatesLine2 .homeMore::after {
+        margin-left: 0.4rem;
+        color: var(--tp-muted);
+        font-size: 1.45rem;
+        content: "›";
+    }
+
+    & .ca_homeTemplatesLine2 .homeMore:hover::before {
+        text-decoration: underline;
+    }
+
+    /* The sideways rows' scroll bars: thin and quiet. */
+    & :is(.ca_homeTemplates, .caHomeSpotlight, .mainArea) {
+        scrollbar-width: thin;
+        scrollbar-color: color-mix(in srgb, var(--tp-text) 18%, transparent) transparent;
+    }
+
+    & :is(.ca_homeTemplates, .caHomeSpotlight)::-webkit-scrollbar {
+        height: 6px;
+    }
+
+    & :is(.ca_homeTemplates, .caHomeSpotlight)::-webkit-scrollbar-thumb {
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--tp-text) 18%, transparent);
+    }
+
+    /* The category menu like the App Store's sidebar: compact rows, the selected one on a soft
+       grey pill in the text colour, no accent edge. */
+    & .menuItems ul.caMenu {
+        gap: 0.1rem;
+        font-size: 1.4rem;
+    }
+
+    & .menuItems .caMenuItem {
+        padding: 0.55rem 1.2rem !important;
+        border-radius: 9px;
+        color: var(--tp-text);
+        font-weight: 500;
+    }
+
+    & .menuItems .caMenuItem.caMenuEnabled:hover {
+        background: color-mix(in srgb, var(--tp-text) 6%, transparent);
+    }
+
+    & .menuItems .caMenuItem.selectedMenu,
+    & .menuItems .caMenuItem.selectedMenu:hover {
+        color: var(--tp-text) !important;
+        font-weight: 600;
+        background: color-mix(in srgb, var(--tp-text) 10%, transparent);
+        box-shadow: none;
+    }
+
+    & .menuItems hr {
+        margin: 0.8rem 1.2rem;
+        border-top-color: color-mix(in srgb, var(--tp-border) 70%, transparent);
     }
 }
 CABIN_PLUGIN_EOF
@@ -25860,7 +25952,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.05.2310 is installed."
+echo "Cabin 2026.12.05.2320 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
