@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.05.1400"
+        version="2026.12.05.1500"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,11 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.05.1400
+###2026.12.05.1500
+- New sidebar: the Cabin logo with your server's name and Unraid's version at the top, and the menu in groups (Overview, Storage, Apps, System) with line icons.
+- New top bar (sidebar layout): live CPU and RAM meters, and the quick action buttons (lock, search, terminal, log, ...) moved up from the bottom of the sidebar. Unraid's header picture keeps working as before.
+- Dashboard tiles use matching line icons.
+- The "Connected server" box is gone (the server's name is at the top of the sidebar now).
 - New: sidebar colour (with the top bar), one for Light and one for Dark / OLED; the text on it adjusts itself to stay readable.
 - The sidebar's divider line follows the sidebar's text colour, so it shows in Light too.
 - Fixed: background and login photos now upload. They are shrunk in the browser to 2560 pixels first, and sent the way Unraid accepts (a multipart upload never reached the server).
@@ -56,10 +60,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.1400" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.1500" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.1400" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.1500" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -103,6 +107,9 @@ if (isset($themeHelper) && method_exists($themeHelper, 'isTopNavTheme') && !$the
 <?php if (!$cabinOff): ?>
 <?php if (($cabin['theme'] ?? 'yes') == 'yes'): ?>
 <link type="text/css" rel="stylesheet" href="<?php autov('/plugins/Cabin/styles/theme.css') ?>">
+<link type="text/css" rel="stylesheet" href="<?php autov('/plugins/Cabin/styles/cabin-icons.css') ?>">
+<link type="text/css" rel="stylesheet" href="<?php autov('/plugins/Cabin/styles/cabin-layout.css') ?>">
+<script defer src="<?php autov('/plugins/Cabin/scripts/cabin.js') ?>"></script>
 <?php
 // Display Settings, header custom text, secondary text and background colours: the theme sets
 // Unraid's header variables itself, so the chosen colours are handed to it under its own names.
@@ -389,7 +396,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <?php if ($cabinClasses): ?>
 <script>document.documentElement.classList.add(...<?= json_encode($cabinClasses) ?>);</script>
 <?php endif; ?>
-<?php if (substr('2026.12.05.1400', -4) === '-dev'): ?>
+<?php if (substr('2026.12.05.1500', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -411,7 +418,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.05.1400: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.05.1500: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -3568,6 +3575,48 @@ cat > /usr/local/emhttp/plugins/Cabin/include/login-head.php <<'CABIN_PLUGIN_EOF
         . "});</script>\n";
 })();
 CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/include/meters.php <<'CABIN_PLUGIN_EOF'
+<?php
+// Cabin: the processor and memory load for the meters in the top bar.
+//   GET  returns {"cpu": 0-100, "ram": 0-100, "ramUsed": bytes, "ramTotal": bytes}
+// The processor load is measured over a quarter of a second (/proc/stat), the memory in use is
+// the total less what the kernel says is available (/proc/meminfo), as Unraid's Dashboard does.
+
+/** The processor's busy and total time counters from /proc/stat, or null. */
+function cabin_cpu_times(): ?array
+{
+    $line = strtok((string) @file_get_contents('/proc/stat'), "\n");
+    if (!is_string($line) || strpos($line, 'cpu ') !== 0) return null;
+    $values = array_map('intval', preg_split('/\s+/', trim(substr($line, 4))));
+    $idle = ($values[3] ?? 0) + ($values[4] ?? 0);
+    $total = array_sum(array_slice($values, 0, 8));
+    return [$total - $idle, $total];
+}
+
+header('Content-Type: application/json');
+header('Cache-Control: no-store');
+
+$first = cabin_cpu_times();
+usleep(250000);
+$second = cabin_cpu_times();
+$cpu = 0;
+if ($first && $second && $second[1] > $first[1]) {
+    $cpu = (int) round(100 * ($second[0] - $first[0]) / ($second[1] - $first[1]));
+}
+
+$memory = [];
+foreach (preg_split('/\n/', (string) @file_get_contents('/proc/meminfo')) as $row) {
+    if (preg_match('/^(\w+):\s+(\d+)\s*kB/', $row, $match)) $memory[$match[1]] = (int) $match[2] * 1024;
+}
+$total = $memory['MemTotal'] ?? 0;
+$used = $total - ($memory['MemAvailable'] ?? $total);
+echo json_encode([
+    'cpu' => max(0, min(100, $cpu)),
+    'ram' => $total > 0 ? (int) round(100 * $used / $total) : 0,
+    'ramUsed' => $used,
+    'ramTotal' => $total,
+]);
+CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/include/plugin-recheck.php <<'CABIN_PLUGIN_EOF'
 <?php
 // Plugins page: Unraid checks every plugin for updates once per visit, with one download of
@@ -3987,6 +4036,203 @@ if (cabin_installed_version() === $available) {
 exec('/usr/bin/logger -t cabin ' . escapeshellarg('automatic update: plugin install said: ' . trim(implode(' ', array_slice($output, -6)))));
 notify('Cabin update failed', "Version $available could not be installed automatically.", 'warning');
 finish('failed', "Installing $available failed: " . trim(implode(' ', array_slice($output, -3))), $installed);
+CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin.js <<'CABIN_PLUGIN_EOF'
+/*
+ * Cabin's own layout pieces, on top of the page enhancements from Aurora Theme:
+ *   - the brand block at the top of the sidebar: the cabin mark, the server's name and Unraid's
+ *     version under it;
+ *   - the main menu in groups (Overview, Storage, Apps, System);
+ *   - in the sidebar layout, Unraid's quick action buttons (lock, search, terminal, log, ...)
+ *     move from the bottom of the sidebar into the top bar, beside live processor and memory
+ *     meters. They go back to the menu whenever the top-bar layout is shown (narrow windows).
+ * Each piece fails on its own without touching the others or Unraid's own scripts.
+ */
+(function () {
+  'use strict';
+
+  const root = document.documentElement;
+  const GROUPS = [
+    ['Overview', ['Dashboard', 'Stats', 'Favorites']],
+    ['Storage', ['Main', 'Shares']],
+    ['Apps', ['Docker', 'VMs', 'Apps']],
+    ['System', ['Plugins', 'Settings', 'Tools', 'Users']],
+  ];
+
+  /** A new element with an optional class name and text. */
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  /** Whether the sidebar is shown (sidebar layout, wide window, not hidden by the toggle). */
+  function sidebarShown() {
+    return root.classList.contains('tp-sidebar') && !root.classList.contains('tp-topbar');
+  }
+
+  /** The server's name, from the page title ("JonesTech/Dashboard"). */
+  function serverName() {
+    const parts = document.title.split('/');
+    return parts.length > 1 ? parts[0].trim() : '';
+  }
+
+  /**
+   * Brand block: the server's name between the cabin mark and Unraid's version. Unraid draws its
+   * header parts a moment after the page, so this waits for them (15 s at most).
+   */
+  function brand() {
+    const name = serverName();
+    const header = document.getElementById('header');
+    if (!name || !header) return;
+    const place = function () {
+      const block = header.querySelector('unraid-header-os-version > div, #UnraidHeader > .uh-logo-block');
+      if (!block || block.querySelector('.cabin-brand-name')) return Boolean(block);
+      const logo = block.querySelector(':scope > a, :scope > .uh-logo');
+      const label = element('b', 'cabin-brand-name', name);
+      label.title = location.host;
+      if (logo) logo.after(label);
+      else block.prepend(label);
+      return true;
+    };
+    if (place()) return;
+    const watch = new MutationObserver(function () { if (place()) watch.disconnect(); });
+    watch.observe(header, { childList: true, subtree: true });
+    setTimeout(function () { watch.disconnect(); }, 15000);
+  }
+
+  /**
+   * Main menu in groups: the stock tabs are sorted into Overview, Storage, Apps and System, each
+   * under a small label; tabs other plugins add go last, in their own order. The labels only
+   * show in the sidebar (cabin-layout.css).
+   */
+  function menuGroups() {
+    const tile = document.querySelector('#menu .nav-tile:not(.right)');
+    if (!tile || tile.querySelector('.cabin-nav-group')) return;
+    const items = Array.from(tile.querySelectorAll(':scope > .nav-item'));
+    if (!items.length) return;
+    const tabOf = function (item) {
+      const link = item.querySelector('a');
+      const path = link ? (link.getAttribute('href') || '').replace(/\/+$/, '') : '';
+      return path.slice(path.lastIndexOf('/') + 1);
+    };
+    const used = new Set();
+    const fragment = document.createDocumentFragment();
+    GROUPS.forEach(function (group) {
+      const members = group[1].map(function (tab) {
+        return items.find(function (item) { return !used.has(item) && tabOf(item) === tab; });
+      }).filter(Boolean);
+      if (!members.length) return;
+      fragment.append(element('div', 'cabin-nav-group', group[0]));
+      members.forEach(function (item) { used.add(item); fragment.append(item); });
+    });
+    const rest = items.filter(function (item) { return !used.has(item); });
+    if (rest.length) {
+      fragment.append(element('div', 'cabin-nav-group', 'More'));
+      rest.forEach(function (item) { fragment.append(item); });
+    }
+    tile.prepend(fragment);
+  }
+
+  /** Formats a byte count as "4.2 GB". */
+  function gigabytes(bytes) {
+    return (bytes / 1073741824).toFixed(bytes >= 10737418240 ? 0 : 1) + ' GB';
+  }
+
+  /**
+   * Top bar tools (sidebar layout): live processor and memory meters, and Unraid's quick action
+   * buttons moved up from the bottom of the sidebar. In the top-bar layout the buttons go back
+   * to the menu, where Unraid and the theme expect them.
+   */
+  function topTools() {
+    const header = document.getElementById('header');
+    const menu = document.getElementById('menu');
+    const actions = menu && menu.querySelector('.nav-tile.right');
+    if (!header || !menu || header.querySelector('.cabin-tools')) return;
+    const tools = element('div', 'cabin-tools');
+
+    const meters = element('div', 'cabin-meters');
+    meters.setAttribute('role', 'group');
+    meters.setAttribute('aria-label', 'Processor and memory');
+    const meter = function (label) {
+      const box = element('span', 'cabin-meter');
+      const track = element('span', 'cabin-meter-track');
+      const fill = element('span', 'cabin-meter-fill');
+      const value = element('b', '', '–');
+      track.append(fill);
+      box.append(element('span', '', label), track, value);
+      meters.append(box);
+      return { box: box, fill: fill, value: value };
+    };
+    const cpu = meter('CPU');
+    const ram = meter('RAM');
+    tools.append(meters);
+
+    const crumb = header.querySelector('.tp-crumb');
+    if (crumb) crumb.after(tools);
+    else header.prepend(tools);
+
+    // Quick actions: in the top bar while the sidebar shows, in the menu otherwise.
+    const home = actions ? actions.parentNode : null;
+    const placeActions = function () {
+      if (!actions) return;
+      if (sidebarShown()) {
+        if (actions.parentNode !== tools) tools.append(actions);
+      } else if (home && actions.parentNode !== home) {
+        home.append(actions);
+      }
+    };
+    placeActions();
+    new MutationObserver(placeActions).observe(root, { attributes: true, attributeFilter: ['class'] });
+
+    // Meters: every 5 seconds while the page is visible and the meters show.
+    let timer = 0;
+    const update = function () {
+      if (document.hidden || !sidebarShown()) return;
+      fetch('/plugins/Cabin/include/meters.php', { credentials: 'same-origin', cache: 'no-store' })
+        .then(function (response) { return response.ok ? response.json() : null; })
+        .then(function (data) {
+          if (!data) return;
+          cpu.fill.style.width = data.cpu + '%';
+          cpu.value.textContent = data.cpu + '%';
+          ram.fill.style.width = data.ram + '%';
+          ram.value.textContent = data.ram + '%';
+          ram.box.title = 'Memory: ' + gigabytes(data.ramUsed) + ' of ' + gigabytes(data.ramTotal);
+          [cpu, ram].forEach(function (one, index) {
+            const percent = index ? data.ram : data.cpu;
+            one.box.classList.toggle('cabin-warn', percent >= 75 && percent < 90);
+            one.box.classList.toggle('cabin-danger', percent >= 90);
+          });
+        })
+        .catch(function () {});
+    };
+    const run = function () {
+      clearInterval(timer);
+      if (document.hidden) return;
+      update();
+      timer = setInterval(update, 5000);
+    };
+    document.addEventListener('visibilitychange', run);
+    run();
+  }
+
+  function start() {
+    [brand, menuGroups, topTools].forEach(function (piece) {
+      try { piece(); } catch (error) { console.error('Cabin:', error); }
+    });
+  }
+
+  // After the page enhancements (enhance.js runs as soon as it loads, before DOMContentLoaded),
+  // so the breadcrumb is in the top bar to place the tools after.
+  let started = false;
+  const once = function () { if (!started) { started = true; start(); } };
+  if (document.readyState === 'complete') once();
+  else {
+    document.addEventListener('DOMContentLoaded', once);
+    window.addEventListener('load', once);
+  }
+})();
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/scripts/collect.php <<'CABIN_PLUGIN_EOF'
 #!/usr/bin/php
@@ -9584,6 +9830,359 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/updated.js <<'CABIN_PLUGIN_EOF'
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 })();
+CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-icons.css <<'CABIN_PLUGIN_EOF'
+/* Cabin: Lucide line icons (ISC License, https://lucide.dev), as masks in the text colour.
+   Generated by plugin/tools/icons.py; edit that file, not this one. */
+:root:is(.Theme--black, .Theme--white) {
+    --cabin-i-dashboard: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='9' rx='1'/%3E%3Crect x='14' y='3' width='7' height='5' rx='1'/%3E%3Crect x='14' y='12' width='7' height='9' rx='1'/%3E%3Crect x='3' y='16' width='7' height='5' rx='1'/%3E%3C/svg%3E");
+    --cabin-i-drive: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12H2'/%3E%3Cpath d='M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z'/%3E%3Cpath d='M6 16h.01M10 16h.01'/%3E%3C/svg%3E");
+    --cabin-i-folder: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'/%3E%3C/svg%3E");
+    --cabin-i-users: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E");
+    --cabin-i-settings: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4'/%3E%3C/svg%3E");
+    --cabin-i-plug: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22v-5M9 8V2M15 8V2'/%3E%3Cpath d='M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z'/%3E%3C/svg%3E");
+    --cabin-i-container: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 7.7c0-.6-.4-1.2-.8-1.5l-6.3-3.9a1.72 1.72 0 0 0-1.7 0l-10.3 6c-.5.2-.9.8-.9 1.4v6.6c0 .5.4 1.2.8 1.5l6.3 3.9a1.72 1.72 0 0 0 1.7 0l10.3-6c.5-.3.9-1 .9-1.5Z'/%3E%3Cpath d='M10 21.9V14L2.1 9.1M10 14l11.9-6.9'/%3E%3C/svg%3E");
+    --cabin-i-monitor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='20' height='14' x='2' y='3' rx='2'/%3E%3Cpath d='M8 21h8M12 17v4'/%3E%3C/svg%3E");
+    --cabin-i-grid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='7' height='7' x='3' y='3' rx='1'/%3E%3Crect width='7' height='7' x='14' y='3' rx='1'/%3E%3Crect width='7' height='7' x='14' y='14' rx='1'/%3E%3Crect width='7' height='7' x='3' y='14' rx='1'/%3E%3C/svg%3E");
+    --cabin-i-chart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3v16a2 2 0 0 0 2 2h16'/%3E%3Cpath d='m19 9-5 5-4-4-3 3'/%3E%3C/svg%3E");
+    --cabin-i-wrench: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z'/%3E%3C/svg%3E");
+    --cabin-i-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11.52 2.3a.53.53 0 0 1 .96 0l2.31 4.68a2.12 2.12 0 0 0 1.6 1.16l5.16.76a.53.53 0 0 1 .3.9l-3.74 3.64a2.12 2.12 0 0 0-.61 1.88l.88 5.14a.53.53 0 0 1-.77.56l-4.62-2.43a2.12 2.12 0 0 0-1.97 0L6.4 21.01a.53.53 0 0 1-.77-.56l.88-5.14a2.12 2.12 0 0 0-.61-1.88L2.16 9.79a.53.53 0 0 1 .3-.9l5.16-.76a2.12 2.12 0 0 0 1.6-1.16z'/%3E%3C/svg%3E");
+    --cabin-i-dot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E");
+    --cabin-i-server: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='20' height='8' x='2' y='2' rx='2'/%3E%3Crect width='20' height='8' x='2' y='14' rx='2'/%3E%3Cpath d='M6 6h.01M6 18h.01'/%3E%3C/svg%3E");
+    --cabin-i-board: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3Cpath d='M11 9h4a2 2 0 0 0 2-2V3'/%3E%3Ccircle cx='9' cy='9' r='2'/%3E%3Cpath d='M7 21v-4a2 2 0 0 1 2-2h4'/%3E%3Ccircle cx='15' cy='15' r='2'/%3E%3C/svg%3E");
+    --cabin-i-cpu: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='16' height='16' x='4' y='4' rx='2'/%3E%3Crect width='6' height='6' x='9' y='9' rx='1'/%3E%3Cpath d='M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2'/%3E%3C/svg%3E");
+    --cabin-i-memory: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 19v-3M10 19v-3M14 19v-3M18 19v-3M8 11V9M16 11V9M12 11V9M2 15h20'/%3E%3Cpath d='M2 7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v1.1a2 2 0 0 0 0 3.84V17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5.06a2 2 0 0 0 0-3.84Z'/%3E%3C/svg%3E");
+    --cabin-i-network: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='16' y='16' width='6' height='6' rx='1'/%3E%3Crect x='2' y='16' width='6' height='6' rx='1'/%3E%3Crect x='9' y='2' width='6' height='6' rx='1'/%3E%3Cpath d='M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3M12 12V8'/%3E%3C/svg%3E");
+    --cabin-i-shield: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z'/%3E%3C/svg%3E");
+    --cabin-i-battery: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 7h1a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2M6 7H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h1M11 7l-3 5h4l-3 5M22 11v2'/%3E%3C/svg%3E");
+    --cabin-i-fan: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.83 16.38a6.08 6.08 0 0 1-8.62-7l5.41 1.45a6.08 6.08 0 0 1 7-8.62l-1.45 5.41a6.08 6.08 0 0 1 8.62 7l-5.41-1.45a6.08 6.08 0 0 1-7 8.62l1.45-5.41Z'/%3E%3Cpath d='M12 12v.01'/%3E%3C/svg%3E");
+    --cabin-i-heart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z'/%3E%3Cpath d='M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27'/%3E%3C/svg%3E");
+    --cabin-i-database: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cellipse cx='12' cy='5' rx='9' ry='3'/%3E%3Cpath d='M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0'/%3E%3C/svg%3E");
+    --cabin-i-disc: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3C/svg%3E");
+}
+
+/* Main menu: every tab gets a line icon; tabs other plugins add get a small dot. */
+:root:is(.Theme--black, .Theme--white) #menu .nav-tile:not(.right) .nav-item a:before {
+    display: inline-block;
+    flex: none;
+    width: 1.8rem;
+    height: 1.8rem;
+    font: 0/0 a !important;
+    background-color: currentColor;
+    -webkit-mask: var(--cabin-nav-icon, var(--cabin-i-dot)) center / contain no-repeat;
+    mask: var(--cabin-nav-icon, var(--cabin-i-dot)) center / contain no-repeat;
+    content: "" !important;
+}
+:root:is(.Theme--black, .Theme--white) #menu .nav-tile:not(.right) .nav-item a[href$="/Dashboard"] { --cabin-nav-icon: var(--cabin-i-dashboard); }
+:root:is(.Theme--black, .Theme--white) #menu .nav-tile:not(.right) .nav-item a[href$="/Main"] { --cabin-nav-icon: var(--cabin-i-drive); }
+:root:is(.Theme--black, .Theme--white) #menu .nav-tile:not(.right) .nav-item a[href$="/Shares"] { --cabin-nav-icon: var(--cabin-i-folder); }
+:root:is(.Theme--black, .Theme--white) #menu .nav-tile:not(.right) .nav-item a[href$="/Users"] { --cabin-nav-icon: var(--cabin-i-users); }
+:root:is(.Theme--black, .Theme--white) #menu .nav-tile:not(.right) .nav-item a[href$="/Settings"] { --cabin-nav-icon: var(--cabin-i-settings); }
+:root:is(.Theme--black, .Theme--white) #menu .nav-tile:not(.right) .nav-item a[href$="/Plugins"] { --cabin-nav-icon: var(--cabin-i-plug); }
+:root:is(.Theme--black, .Theme--white) #menu .nav-tile:not(.right) .nav-item a[href$="/Docker"] { --cabin-nav-icon: var(--cabin-i-container); }
+:root:is(.Theme--black, .Theme--white) #menu .nav-tile:not(.right) .nav-item a[href$="/VMs"] { --cabin-nav-icon: var(--cabin-i-monitor); }
+:root:is(.Theme--black, .Theme--white) #menu .nav-tile:not(.right) .nav-item a[href$="/Apps"] { --cabin-nav-icon: var(--cabin-i-grid); }
+:root:is(.Theme--black, .Theme--white) #menu .nav-tile:not(.right) .nav-item a[href$="/Stats"] { --cabin-nav-icon: var(--cabin-i-chart); }
+:root:is(.Theme--black, .Theme--white) #menu .nav-tile:not(.right) .nav-item a[href$="/Tools"] { --cabin-nav-icon: var(--cabin-i-wrench); }
+:root:is(.Theme--black, .Theme--white) #menu .nav-tile:not(.right) .nav-item a[href$="/Favorites"] { --cabin-nav-icon: var(--cabin-i-star); }
+
+/* Dashboard tile headers: Unraid's icon font glyph replaced by the matching line icon. */
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-performance::before,
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-motherboard::before,
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-cpu::before,
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-ram::before,
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-ethernet::before,
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-vpn::before,
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-ups::before,
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-fan::before,
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-docker::before,
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-virtualization::before,
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-folder::before,
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-users::before,
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-health::before,
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-disks::before,
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-disk::before,
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-disc::before {
+    display: block;
+    width: 2.2rem;
+    height: 2.2rem;
+    background-color: currentColor;
+    -webkit-mask: var(--cabin-tile-icon) center / contain no-repeat;
+    mask: var(--cabin-tile-icon) center / contain no-repeat;
+    content: "" !important;
+}
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-performance { --cabin-tile-icon: var(--cabin-i-server); }
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-motherboard { --cabin-tile-icon: var(--cabin-i-board); }
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-cpu { --cabin-tile-icon: var(--cabin-i-cpu); }
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-ram { --cabin-tile-icon: var(--cabin-i-memory); }
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-ethernet { --cabin-tile-icon: var(--cabin-i-network); }
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-vpn { --cabin-tile-icon: var(--cabin-i-shield); }
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-ups { --cabin-tile-icon: var(--cabin-i-battery); }
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-fan { --cabin-tile-icon: var(--cabin-i-fan); }
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-docker { --cabin-tile-icon: var(--cabin-i-container); }
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-virtualization { --cabin-tile-icon: var(--cabin-i-monitor); }
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-folder { --cabin-tile-icon: var(--cabin-i-folder); }
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-users { --cabin-tile-icon: var(--cabin-i-users); }
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-health { --cabin-tile-icon: var(--cabin-i-heart); }
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-disks { --cabin-tile-icon: var(--cabin-i-database); }
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-disk { --cabin-tile-icon: var(--cabin-i-drive); }
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-disc { --cabin-tile-icon: var(--cabin-i-disc); }
+CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EOF'
+/*
+ * Cabin's layout: the sidebar's brand block and grouped menu, and the top bar's meters and quick
+ * actions (scripts/cabin.js adds the elements). Builds on Aurora Theme's sidebar layout.
+ */
+
+/* Group labels only belong in the sidebar; the top-bar menu stays one row of tabs. */
+.cabin-nav-group {
+    display: none;
+}
+
+/* Top bar tools only show beside a sidebar. */
+.cabin-tools {
+    display: none;
+}
+
+@media (min-width: 1024px) {
+    :root.tp-sidebar.Theme--nav-top:not(.tp-topbar) {
+        /* ---- Brand block: the cabin mark, the server's name, "Unraid 7.2.9" under it */
+        & #header :is(unraid-header-os-version > div, #UnraidHeader > .uh-logo-block) {
+            display: grid !important;
+            grid-template-columns: 3.4rem minmax(0, 1fr);
+            grid-template-rows: auto auto;
+            align-items: center;
+            column-gap: 1.1rem;
+            row-gap: 0.1rem;
+            padding-right: 0.6rem;
+        }
+
+        & #header :is(unraid-header-os-version > div > a, #UnraidHeader .uh-logo) {
+            grid-row: 1 / span 2;
+            grid-column: 1;
+        }
+
+        & #header .cabin-brand-name {
+            grid-row: 1;
+            grid-column: 2;
+            align-self: end;
+            overflow: hidden;
+            color: var(--tp-header-text);
+            font: 600 1.5rem/1.2 var(--tp-font-heading);
+            letter-spacing: -0.01em;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+        }
+
+        & #header :is(unraid-header-os-version > div > div, #UnraidHeader .uh-version) {
+            grid-row: 2;
+            grid-column: 2;
+            align-self: start;
+            min-width: 0;
+        }
+
+        & #header :is(unraid-header-os-version, .uh-version) span[role="button"][aria-haspopup] {
+            color: var(--tp-header-muted);
+            font: 500 1.2rem/1.3 var(--tp-font-body);
+            letter-spacing: 0;
+        }
+
+        & #header :is(unraid-header-os-version, .uh-version) span[role="button"][aria-haspopup]::before {
+            content: "Unraid ";
+            white-space: pre;
+        }
+
+        & #header :is(unraid-header-os-version, .uh-version) span[role="button"][aria-haspopup]:hover {
+            color: var(--tp-header-text);
+        }
+
+        /* The menu starts under the brand block; the "Connected server" card is left out, since
+           the brand block names the server. */
+        & #menu {
+            padding-top: 8.4rem;
+        }
+
+        & #menu .tp-server {
+            display: none !important;
+        }
+
+        /* ---- Grouped menu */
+        & #menu .cabin-nav-group {
+            display: block;
+            padding: 1.6rem 1.1rem 0.6rem;
+            color: var(--tp-header-muted);
+            font: 600 1.05rem/1 var(--tp-font-heading);
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        & #menu .cabin-nav-group:first-child {
+            padding-top: 0.4rem;
+        }
+
+        & #menu .nav-tile:not(.right) .nav-item a {
+            min-height: 3.6rem;
+            color: var(--tp-header-muted);
+            font: 500 1.4rem/1 var(--tp-font-body);
+        }
+
+        & #menu .nav-tile:not(.right) .nav-item a:before {
+            opacity: 1;
+        }
+
+        & #menu .nav-tile:not(.right) .nav-item:hover a {
+            color: var(--tp-header-text);
+            background-color: color-mix(in srgb, var(--tp-header-text) 6%, transparent);
+        }
+
+        /* The active tab: a soft raised pill, no coloured bar. */
+        & #menu .nav-tile:not(.right) .nav-item.active a,
+        & #menu .nav-tile:not(.right) .nav-item.active a:before {
+            color: var(--tp-header-text);
+        }
+
+        & #menu .nav-tile:not(.right) .nav-item.active a {
+            background-color: color-mix(in srgb, var(--tp-header-text) 9%, transparent);
+            box-shadow: none;
+        }
+
+        & #menu .nav-tile:not(.right) .nav-item:after {
+            display: none;
+        }
+
+        /* ---- Top bar: processor / memory meters and the quick action buttons */
+        & .cabin-tools {
+            display: flex;
+            flex: none;
+            align-items: center;
+            gap: 1rem;
+            margin: 0 1.4rem 0 1.6rem;
+        }
+
+        & .cabin-meters {
+            display: flex;
+            align-items: center;
+            gap: 1.4rem;
+            height: 3.6rem;
+            padding: 0 1.4rem;
+            box-sizing: border-box;
+            border: 1px solid var(--tp-border);
+            border-radius: 10px;
+            color: var(--tp-muted);
+            font: 500 1.2rem/1 var(--tp-font-body);
+            background: var(--tp-elevated);
+        }
+
+        & .cabin-meter {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            white-space: nowrap;
+        }
+
+        & .cabin-meter b {
+            min-width: 3.2ch;
+            color: var(--tp-text);
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+
+        & .cabin-meter-track {
+            display: block;
+            width: 4.4rem;
+            height: 0.5rem;
+            overflow: hidden;
+            border-radius: 999px;
+            background: var(--tp-subtle);
+        }
+
+        & .cabin-meter-fill {
+            display: block;
+            width: 0;
+            height: 100%;
+            border-radius: inherit;
+            background: var(--tp-primary);
+            transition: width 0.6s var(--tp-ease, ease);
+        }
+
+        & .cabin-meter.cabin-warn .cabin-meter-fill {
+            background: var(--tp-warn-text);
+        }
+
+        & .cabin-meter.cabin-danger .cabin-meter-fill {
+            background: var(--tp-danger);
+        }
+
+        /* Unraid's quick action buttons, as a row of small square buttons. */
+        & #header .cabin-tools .nav-tile.right {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 0.4rem;
+            height: auto;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            background: none;
+            box-shadow: none;
+        }
+
+        & #header .cabin-tools .nav-tile.right:before,
+        & #header .cabin-tools .nav-tile.right > :is(.usage-bar, .tp-usage) {
+            display: none;
+        }
+
+        & #header .cabin-tools .nav-tile.right :is(.nav-item, .nav-user) {
+            display: block;
+            margin: 0;
+            padding: 0;
+        }
+
+        & #header .cabin-tools .nav-tile.right :is(.nav-item, .nav-user):after {
+            display: none;
+        }
+
+        & #header .cabin-tools .nav-tile.right :is(.nav-item, .nav-user) a {
+            display: grid;
+            place-items: center;
+            width: 3.2rem;
+            height: 3.2rem;
+            aspect-ratio: auto;
+            padding: 0;
+            box-sizing: border-box;
+            border: 1px solid var(--tp-border);
+            border-radius: 8px;
+            color: var(--tp-muted);
+            font-size: 1.4rem;
+            line-height: 1;
+            background: var(--tp-elevated);
+        }
+
+        & #header .cabin-tools .nav-tile.right :is(.nav-item, .nav-user) a:hover,
+        & #header .cabin-tools .nav-tile.right :is(.nav-item, .nav-user) a:focus-visible {
+            border-color: var(--tp-input-border);
+            color: var(--tp-text);
+            background: var(--tp-subtle);
+        }
+
+        & #header .cabin-tools .nav-tile.right :is(.nav-item, .nav-user) a span {
+            display: none;
+        }
+
+        /* Unraid's uptime / licence chip: the Dashboard shows the uptime, so the top bar keeps
+           its room for the meters and buttons. */
+        & :is(#UserProfile > div:first-of-type, #UnraidHeader .uh-server-status) {
+            display: none;
+        }
+    }
+}
+
+/* Narrower sidebar windows: the meters step aside before the buttons do. */
+@media (min-width: 1024px) and (max-width: 1399px) {
+    :root.tp-sidebar.Theme--nav-top:not(.tp-topbar) .cabin-meters {
+        display: none;
+    }
+}
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/styles/enhance.css <<'CABIN_PLUGIN_EOF'
 /* Elements added by scripts/enhance.js. Falls back to Unraid's own variables when the
@@ -22605,7 +23204,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.05.1400 is installed."
+echo "Cabin 2026.12.05.1500 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
