@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.05.2000"
+        version="2026.12.05.2110"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.05.2000
+###2026.12.05.2110
+- Dashboard layout settings (Settings → Cabin → Dashboard layout): columns (automatic, 2 or 3) and spacing (compact, comfortable, roomy).
 - Docker page settings (Settings → Cabin → Docker page): which list it opens with (compact or all columns), container icon size (small, medium, large) and row spacing (comfortable, dense). Icons and spacing apply to FolderView3's folders too.
 - Page tabs are an iOS segmented control: the selected tab sits on a raised thumb that slides when you switch.
 - Switches look like iOS: pill track, white knob that springs across; green when on (or your accent, in Settings → Cabin → Switch colour).
@@ -72,10 +73,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.2000" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.2110" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.2000" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.2110" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -98,6 +99,8 @@ if ($cabinBackground == 'photo') $cabinClasses[] = 'cabin-bg-photo';
 if (($cabin['switch_color'] ?? 'green') === 'accent') $cabinClasses[] = 'cabin-switch-accent';
 $cabinClasses[] = 'cabin-ct-' . (in_array($cabin['docker_icon'] ?? 'medium', ['small', 'medium', 'large'], true) ? ($cabin['docker_icon'] ?? 'medium') : 'medium');
 if (($cabin['docker_density'] ?? 'comfortable') === 'dense') $cabinClasses[] = 'cabin-ct-dense';
+if (in_array($cabin['dash_columns'] ?? 'auto', ['2', '3'], true)) $cabinClasses[] = 'cabin-dash-' . $cabin['dash_columns'];
+if (in_array($cabin['dash_density'] ?? 'comfortable', ['compact', 'roomy'], true)) $cabinClasses[] = 'cabin-dash-' . $cabin['dash_density'];
 if (($cabin['tabbar'] ?? 'yes') === 'yes') $cabinClasses[] = 'cabin-tabbar';
 $cabinClasses[] = 'cabin-motion-' . (in_array($cabin['motion'] ?? 'subtle', ['none', 'subtle', 'playful'], true) ? ($cabin['motion'] ?? 'subtle') : 'subtle');
 // Display Settings, "Favorites enabled" set to No also turns off the theme's starred cards.
@@ -417,7 +420,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(($cabin['docker_view'] ?? 'compact') === 'full' ? 'full' : 'compact') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.05.2000', -4) === '-dev'): ?>
+<?php if (substr('2026.12.05.2110', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -439,7 +442,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.05.2000: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.05.2110: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -811,6 +814,28 @@ cabinPair('cabin-bg-pick', 'cabin-bg-color');
 cabinPair('cabin-login-pick', 'cabin-login-color');
 cabinRows();
 </script>
+
+<div class="title"><span class="left"><i class="fa fa-dashboard title"></i>_(Dashboard layout)_</span></div>
+
+_(Columns)_:
+: <select name="dash_columns">
+  <?=mk_option($cabin['dash_columns'] ?? 'auto', "auto", _("Automatic (by screen width)"))?>
+  <?=mk_option($cabin['dash_columns'] ?? 'auto', "2", _("2 columns"))?>
+  <?=mk_option($cabin['dash_columns'] ?? 'auto', "3", _("3 columns"))?>
+  </select>
+
+> Automatic is Unraid's own: 2 columns, 3 from 1600 pixels wide. A fixed choice applies from 1024
+> pixels up; phones always get one column. With 2 columns, Unraid's third column of tiles sits
+> under the first.
+
+_(Spacing)_:
+: <select name="dash_density">
+  <?=mk_option($cabin['dash_density'] ?? 'comfortable', "compact", _("Compact"))?>
+  <?=mk_option($cabin['dash_density'] ?? 'comfortable', "comfortable", _("Comfortable"))?>
+  <?=mk_option($cabin['dash_density'] ?? 'comfortable', "roomy", _("Roomy"))?>
+  </select>
+
+> The space between tiles and inside them.
 
 <div class="title"><span class="left"><i class="fa fa-th-large title"></i>_(Dashboard tiles)_</span></div>
 
@@ -1361,6 +1386,8 @@ switch_color="green"
 docker_view="compact"
 docker_icon="medium"
 docker_density="comfortable"
+dash_columns="auto"
+dash_density="comfortable"
 CABIN_PLUGIN_EOF
 base64 -d > /usr/local/emhttp/plugins/Cabin/fonts/instrument-sans-400.woff2 <<'CABIN_PLUGIN_EOF'
 d09GMgABAAAAAEHcABAAAAAAlAAAAEF5AAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGoIQG4GIDByG
@@ -11624,6 +11651,57 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
 
     &.cabin-ct-dense #docker_containers .inner > span.state {
         margin-top: 0.1rem;
+    }
+}
+
+/* ==========================================================================
+   Dashboard layout: columns and spacing (Settings → Cabin → Dashboard layout)
+   ========================================================================== */
+@media (min-width: 1024px) {
+    :root.cabin-dash-2:is(.Theme--black, .Theme--white) div.frame > div.grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    :root.cabin-dash-3:is(.Theme--black, .Theme--white) div.frame > div.grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+:root.cabin-dash-compact:is(.Theme--black, .Theme--white) {
+    & div.frame > div.grid {
+        gap: 1.2rem;
+    }
+
+    & table.dashboard > tbody {
+        margin-bottom: 1rem;
+        padding: 0.1rem 0 0.4rem;
+        border-radius: 14px;
+    }
+
+    & table.dashboard > tbody > tr > td {
+        padding-top: 0.5rem;
+        padding-bottom: 0.5rem;
+    }
+
+    & table.dashboard .tile-header {
+        min-height: 0;
+    }
+}
+
+:root.cabin-dash-roomy:is(.Theme--black, .Theme--white) {
+    & div.frame > div.grid {
+        gap: 3rem;
+    }
+
+    & table.dashboard > tbody {
+        margin-bottom: 2.6rem;
+        padding: 0.9rem 0.4rem 1.4rem;
+        border-radius: 22px;
+    }
+
+    & table.dashboard > tbody > tr > td {
+        padding-top: 1rem;
+        padding-bottom: 1rem;
     }
 }
 CABIN_PLUGIN_EOF
@@ -24647,7 +24725,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.05.2000 is installed."
+echo "Cabin 2026.12.05.2110 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
