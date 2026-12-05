@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.05.2320"
+        version="2026.12.05.2340"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.05.2320
+###2026.12.05.2340
+- Apps page in a Mac App Store style (new default): a sidebar with an icon for each category, Spotlight apps as large coloured banners, and every other app as a compact row with a Get button (Update when there is one, Open when installed). Click an app for its details. Settings → Cabin → Apps page switches back to cards.
 - Apps page: room between each icon and its name, "See All ›" at the right of each row instead of SHOW MORE, thin row scroll bars, and an App Store-style category sidebar.
 - Apps page: App Store-style cards: rounded app icons, softer cards, bolder names, a caption-style category and a GET-style Info button. Settings → Cabin → Apps page.
 - Shares page in a Finder style: folders in a grid with a protection dot and size; click one for its details (size, free, storage, SMB/NFS, health) with Open, Settings and Compute size; double-click opens it in the File Manager. Icons / List switches back to Unraid's table. Settings → Cabin → Shares page.
@@ -81,10 +82,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.2320" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.2340" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.2320" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.2340" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -109,7 +110,10 @@ $cabinClasses[] = 'cabin-ct-' . (in_array($cabin['docker_icon'] ?? 'medium', ['s
 if (($cabin['docker_density'] ?? 'comfortable') === 'dense') $cabinClasses[] = 'cabin-ct-dense';
 if (in_array($cabin['dash_columns'] ?? 'auto', ['2', '3'], true)) $cabinClasses[] = 'cabin-dash-' . $cabin['dash_columns'];
 if (in_array($cabin['dash_density'] ?? 'comfortable', ['compact', 'roomy'], true)) $cabinClasses[] = 'cabin-dash-' . $cabin['dash_density'];
-if (($cabin['apps_style'] ?? 'store') === 'store') $cabinClasses[] = 'cabin-apps-store';
+$cabinApps = $cabin['apps_style'] ?? 'mac';
+if ($cabinApps === 'store' || $cabinApps === 'mac') $cabinClasses[] = 'cabin-apps-store';
+if ($cabinApps === 'mac') $cabinClasses[] = 'cabin-apps-mac';
+if (trim((string) ($cabin['accent'] ?? '')) !== '') $cabinClasses[] = 'cabin-accent-set';
 if (($cabin['tabbar'] ?? 'yes') === 'yes') $cabinClasses[] = 'cabin-tabbar';
 $cabinClasses[] = 'cabin-motion-' . (in_array($cabin['motion'] ?? 'subtle', ['none', 'subtle', 'playful'], true) ? ($cabin['motion'] ?? 'subtle') : 'subtle');
 // Display Settings, "Favorites enabled" set to No also turns off the theme's starred cards.
@@ -138,6 +142,9 @@ if (isset($themeHelper) && method_exists($themeHelper, 'isTopNavTheme') && !$the
 <link type="text/css" rel="stylesheet" href="<?php autov('/plugins/Cabin/styles/cabin-icons.css') ?>">
 <link type="text/css" rel="stylesheet" href="<?php autov('/plugins/Cabin/styles/cabin-layout.css') ?>">
 <script defer src="<?php autov('/plugins/Cabin/scripts/cabin.js') ?>"></script>
+<?php if (($cabin['apps_style'] ?? 'mac') === 'mac' && preg_match('#^/Apps/?$#i', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH))): ?>
+<script defer src="<?php autov('/plugins/Cabin/scripts/cabin-apps.js') ?>"></script>
+<?php endif; ?>
 <?php if (($cabin['shares_view'] ?? 'finder') === 'finder' && preg_match('#^/Shares/?$#i', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH))): ?>
 <script defer src="<?php autov('/plugins/Cabin/scripts/cabin-shares.js') ?>"></script>
 <?php endif; ?>
@@ -435,7 +442,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(($cabin['docker_view'] ?? 'compact') === 'full' ? 'full' : 'compact') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.05.2320', -4) === '-dev'): ?>
+<?php if (substr('2026.12.05.2340', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -457,7 +464,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.05.2320: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.05.2340: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -948,12 +955,15 @@ _(User shares)_:
 
 _(App cards)_:
 : <select name="apps_style">
-  <?=mk_option($cabin['apps_style'] ?? 'store', "store", _("App Store style"))?>
-  <?=mk_option($cabin['apps_style'] ?? 'store', "cabin", _("Cabin's standard cards"))?>
+  <?=mk_option($cabin['apps_style'] ?? 'mac', "mac", _("Mac App Store"))?>
+  <?=mk_option($cabin['apps_style'] ?? 'mac', "store", _("App Store-style cards"))?>
+  <?=mk_option($cabin['apps_style'] ?? 'mac', "cabin", _("Cabin's standard cards"))?>
   </select>
 
-> Community Applications' app cards with rounded app icons, softer cards, a caption-style
-> category and an App Store-style Info button.
+> **Mac App Store**: a sidebar with icons, Spotlight apps as large banners and every other app as
+> a compact row with a Get button (Update for an update, Open for an installed app); click an app
+> for its details. **App Store-style cards**: Community Applications' cards with rounded icons and
+> softer styling.
 
 <div class="title"><span class="left"><i class="fa fa-terminal title"></i>_(Terminal)_</span></div>
 
@@ -1470,7 +1480,7 @@ term_cursor=""
 log_highlight="yes"
 nimbus_token=""
 shares_view="finder"
-apps_style="store"
+apps_style="mac"
 CABIN_PLUGIN_EOF
 base64 -d > /usr/local/emhttp/plugins/Cabin/fonts/instrument-sans-400.woff2 <<'CABIN_PLUGIN_EOF'
 d09GMgABAAAAAEHcABAAAAAAlAAAAEF5AAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGoIQG4GIDByG
@@ -4524,6 +4534,83 @@ if (cabin_installed_version() === $available) {
 exec('/usr/bin/logger -t cabin ' . escapeshellarg('automatic update: plugin install said: ' . trim(implode(' ', array_slice($output, -6)))));
 notify('Cabin update failed', "Version $available could not be installed automatically.", 'warning');
 finish('failed', "Installing $available failed: " . trim(implode(' ', array_slice($output, -3))), $installed);
+CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-apps.js <<'CABIN_PLUGIN_EOF'
+/*
+ * Cabin: the Apps tab (Community Applications) in a Mac App Store style. Community Applications
+ * still draws and runs everything; this marks its lists so cabin-layout.css can lay them out as
+ * App Store rows and Spotlight banners, and gives the main button its App Store name: Get to
+ * install, Update, or Open for an installed app (its menu of actions opens as before).
+ */
+(function () {
+  'use strict';
+
+  const TINTS = ['blue', 'violet', 'teal', 'orange', 'pink', 'green'];
+
+  /** The element that holds the cards: their wrapper's parent when each card sits in a wrapper. */
+  function listOf(holder) {
+    let node = holder.parentElement;
+    if (node && !node.matches('#templates_content, .ca_homeTemplates, .ca_display_area') && node.querySelectorAll('.ca_holder, .dockerHubHolder').length === 1) {
+      node.classList.add('cabin-ca-cell');
+      node = node.parentElement;
+    }
+    return node;
+  }
+
+  function mark() {
+    const area = document.getElementById('templates_content') || document.querySelector('.mainArea');
+    if (!area) return;
+    area.querySelectorAll('.ca_holder, .dockerHubHolder').forEach(function (holder) {
+      const list = listOf(holder);
+      if (list && !list.classList.contains('cabin-ca-list')) {
+        list.classList.add('cabin-ca-list');
+        if (list.querySelector('.homespotlightIconArea')) list.classList.add('cabin-ca-banners');
+      }
+      if (holder.dataset.cabinDone) return;
+      holder.dataset.cabinDone = '1';
+      const cell = holder.closest('.cabin-ca-cell') || holder;
+      const flag = function (name) { return Boolean(holder.querySelector('.' + name) || (cell !== holder && cell.querySelector(':scope > .' + name))); };
+      const action = holder.querySelector('.ca_bottomLine :is(.actionsButton, .infoButtonAction)');
+      if (action) {
+        const label = flag('betaCardBackground') ? 'Update' : flag('installedCardBackground') ? 'Open' : /install/i.test(action.textContent) ? 'Get' : '';
+        if (label) {
+          action.dataset.cabinLabel = label;
+          action.setAttribute('aria-label', label + ' ' + (holder.dataset.appname || ''));
+        }
+      }
+      // "GameServers:" → "Game Servers", "MediaApp:Photos" → "Media App · Photos".
+      const category = holder.querySelector('.cardCategory');
+      if (category && !category.dataset.cabinRaw) {
+        category.dataset.cabinRaw = category.textContent;
+        const nice = category.textContent.split(/\s+/).filter(Boolean).map(function (part) {
+          return part.replace(/:$/, '').split(':').map(function (piece) {
+            return piece.replace(/([a-z])([A-Z])/g, '$1 $2');
+          }).filter(Boolean).join(' · ');
+        }).filter(Boolean).join(', ');
+        if (nice) category.textContent = nice;
+      }
+      if (list && list.classList.contains('cabin-ca-banners')) {
+        const index = Array.prototype.indexOf.call(list.children, cell);
+        holder.classList.add('cabin-tint-' + TINTS[(index < 0 ? 0 : index) % TINTS.length]);
+      }
+    });
+  }
+
+  function start() {
+    const area = document.querySelector('.mainArea');
+    if (!area) return;
+    let queued = false;
+    new MutationObserver(function () {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () { queued = false; mark(); });
+    }).observe(area, { childList: true, subtree: true });
+    mark();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-log.js <<'CABIN_PLUGIN_EOF'
 /*
@@ -11116,6 +11203,31 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-icons.css <<'CABIN_PLUGIN_EOF
     --cabin-i-database: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cellipse cx='12' cy='5' rx='9' ry='3'/%3E%3Cpath d='M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0'/%3E%3C/svg%3E");
     --cabin-i-disc: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3C/svg%3E");
     --cabin-i-more: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3Ccircle cx='19' cy='12' r='1'/%3E%3Ccircle cx='5' cy='12' r='1'/%3E%3C/svg%3E");
+    --cabin-i-bell: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.27 21a2 2 0 0 0 3.46 0M3.26 15.33A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.67C19.41 13.96 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.41 5.96-2.74 7.33'/%3E%3C/svg%3E");
+    --cabin-i-sparkles: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.13-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.13a.5.5 0 0 1 .96 0L14.06 8.5A2 2 0 0 0 15.5 9.94l6.13 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.13a.5.5 0 0 1-.96 0z'/%3E%3Cpath d='M20 3v4M22 5h-4'/%3E%3C/svg%3E");
+    --cabin-i-download: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3'/%3E%3C/svg%3E");
+    --cabin-i-history: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8'/%3E%3Cpath d='M3 3v5h5M12 7v5l4 2'/%3E%3C/svg%3E");
+    --cabin-i-pin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z'/%3E%3C/svg%3E");
+    --cabin-i-heart-plain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z'/%3E%3C/svg%3E");
+    --cabin-i-gamepad: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 11h4M8 9v4M15 12h.01M18 10h.01'/%3E%3Cpath d='M17.32 5H6.68a4 4 0 0 0-3.98 3.59l-.67 5.38A3 3 0 0 0 5 17.3a3 3 0 0 0 2.12-.88L9 14.5h6l1.88 1.92A3 3 0 0 0 19 17.3a3 3 0 0 0 2.97-3.33l-.67-5.38A4 4 0 0 0 17.32 5z'/%3E%3C/svg%3E");
+    --cabin-i-house: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8'/%3E%3Cpath d='M3 10a2 2 0 0 1 .71-1.53l7-6a2 2 0 0 1 2.58 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/%3E%3C/svg%3E");
+    --cabin-i-film: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3Cpath d='M7 3v18M3 7.5h4M3 12h18M3 16.5h4M17 3v18M17 7.5h4M17 16.5h4'/%3E%3C/svg%3E");
+    --cabin-i-tv: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='20' height='15' x='2' y='7' rx='2'/%3E%3Cpath d='m17 2-5 5-5-5'/%3E%3C/svg%3E");
+    --cabin-i-globe: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20'/%3E%3C/svg%3E");
+    --cabin-i-briefcase: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16'/%3E%3Crect width='20' height='14' x='2' y='6' rx='2'/%3E%3C/svg%3E");
+    --cabin-i-lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='11' x='3' y='11' rx='2'/%3E%3Cpath d='M7 11V7a5 5 0 0 1 10 0v4'/%3E%3C/svg%3E");
+    --cabin-i-coins: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='M18.09 10.37A6 6 0 1 1 10.34 18M7 6h1v4M16.71 13.88l.7.71-2.82 2.82'/%3E%3C/svg%3E");
+    --cabin-i-puzzle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15.39 4.39a1 1 0 0 0 1.68-.47 2.5 2.5 0 1 1 3.01 3.01 1 1 0 0 0-.47 1.68l1.68 1.68a2.41 2.41 0 0 1 0 3.42l-1.61 1.61a.98.98 0 0 1-.84.28.95.95 0 0 1-.8-.89 2.5 2.5 0 1 0-3.21 3.21.95.95 0 0 1 .89.8.98.98 0 0 1-.28.84l-1.61 1.61a2.41 2.41 0 0 1-3.42 0l-1.68-1.68a1 1 0 0 0-1.68.47 2.5 2.5 0 1 1-3.01-3.01 1 1 0 0 0 .47-1.68l-1.68-1.68a2.41 2.41 0 0 1 0-3.42l1.61-1.61a.98.98 0 0 1 .84-.28.95.95 0 0 1 .8.89 2.5 2.5 0 1 0 3.21-3.21.95.95 0 0 1-.89-.8.98.98 0 0 1 .28-.84l1.61-1.61a2.41 2.41 0 0 1 3.42 0z'/%3E%3C/svg%3E");
+    --cabin-i-languages: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6'/%3E%3C/svg%3E");
+    --cabin-i-box: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z'/%3E%3Cpath d='m3.3 7 8.7 5 8.7-5M12 22V12'/%3E%3C/svg%3E");
+    --cabin-i-layers: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83zM2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17'/%3E%3C/svg%3E");
+    --cabin-i-book: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20'/%3E%3C/svg%3E");
+    --cabin-i-music: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18V5l12-2v13'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='18' cy='16' r='3'/%3E%3C/svg%3E");
+    --cabin-i-bar-chart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3v16a2 2 0 0 0 2 2h16M18 17V9M13 17V5M8 17v-3'/%3E%3C/svg%3E");
+    --cabin-i-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4M12 8h.01'/%3E%3C/svg%3E");
+    --cabin-i-life-buoy: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m4.93 4.93 4.24 4.24M14.83 9.17l4.24-4.24M14.83 14.83l4.24 4.24M9.17 14.83l-4.24 4.24'/%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3C/svg%3E");
+    --cabin-i-bug: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m8 2 1.88 1.88M14.12 3.88 16 2M9 7.13v-1a3.003 3.003 0 1 1 6 0v1'/%3E%3Cpath d='M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6M12 20v-9M6.53 9C4.6 8.8 3 7.1 3 5M6 13H2M3 21c0-2.1 1.7-3.9 3.8-4M20.97 5c0 2.1-1.6 3.8-3.5 4M22 13h-4M17.2 17c2.1.1 3.8 1.9 3.8 4'/%3E%3C/svg%3E");
+    --cabin-i-list: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12h.01M3 18h.01M3 6h.01M8 12h13M8 18h13M8 6h13'/%3E%3C/svg%3E");
     --cabin-i-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3Ccircle cx='9' cy='9' r='2'/%3E%3Cpath d='m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21'/%3E%3C/svg%3E");
     --cabin-i-archive: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='20' height='5' x='2' y='3' rx='1'/%3E%3Cpath d='M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4'/%3E%3C/svg%3E");
     --cabin-i-cloud: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z'/%3E%3C/svg%3E");
@@ -11200,6 +11312,46 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-icons.css <<'CABIN_PLUGIN_EOF
 :root:is(.Theme--black, .Theme--white) table.dashboard i.f32.cabin-icon-cloud { --cabin-tile-icon: var(--cabin-i-cloud); }
 :root:is(.Theme--black, .Theme--white) table.dashboard i.f32.cabin-icon-cloud-up { --cabin-tile-icon: var(--cabin-i-cloud-up); }
 :root:is(.Theme--black, .Theme--white) table.dashboard i.f32.cabin-icon-link { --cabin-tile-icon: var(--cabin-i-link); }
+
+/* Community Applications' menu, Mac App Store view. */
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category='new'] { --cabin-ca-icon: var(--cabin-i-star); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category='installed_apps'] { --cabin-ca-icon: var(--cabin-i-download); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category='inst_docker'] { --cabin-ca-icon: var(--cabin-i-container); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category='inst_plugins'] { --cabin-ca-icon: var(--cabin-i-plug); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category='previous_apps'] { --cabin-ca-icon: var(--cabin-i-history); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category='prev_docker'] { --cabin-ca-icon: var(--cabin-i-container); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category='prev_plugins'] { --cabin-ca-icon: var(--cabin-i-plug); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category='pinned_apps'] { --cabin-ca-icon: var(--cabin-i-pin); }
+:root.cabin-apps-mac .menuItems .caMenuItem.favouriteRepo { --cabin-ca-icon: var(--cabin-i-heart-plain); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category='action_centre'] { --cabin-ca-icon: var(--cabin-i-bell); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category='All'] { --cabin-ca-icon: var(--cabin-i-layers); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category='repos'] { --cabin-ca-icon: var(--cabin-i-book); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category^='AI'] { --cabin-ca-icon: var(--cabin-i-sparkles); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category^='Backup'] { --cabin-ca-icon: var(--cabin-i-archive); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category^='Cloud'] { --cabin-ca-icon: var(--cabin-i-cloud); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category^='Crypto'] { --cabin-ca-icon: var(--cabin-i-coins); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category^='Downloaders'] { --cabin-ca-icon: var(--cabin-i-download); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category^='Drivers'] { --cabin-ca-icon: var(--cabin-i-cpu); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category^='GameServers'] { --cabin-ca-icon: var(--cabin-i-gamepad); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category^='HomeAutomation'] { --cabin-ca-icon: var(--cabin-i-house); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category^='Language'] { --cabin-ca-icon: var(--cabin-i-languages); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category^='MediaApp'] { --cabin-ca-icon: var(--cabin-i-film); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category^='MediaServer'] { --cabin-ca-icon: var(--cabin-i-tv); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category^='Network'] { --cabin-ca-icon: var(--cabin-i-globe); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category^='Other'] { --cabin-ca-icon: var(--cabin-i-box); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category^='Plugins'] { --cabin-ca-icon: var(--cabin-i-puzzle); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category^='Productivity'] { --cabin-ca-icon: var(--cabin-i-briefcase); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category^='Security'] { --cabin-ca-icon: var(--cabin-i-lock); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category^='Tools'] { --cabin-ca-icon: var(--cabin-i-wrench); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category^='Backup'] { --cabin-ca-icon: var(--cabin-i-archive); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category^='HomeAutomation'] { --cabin-ca-icon: var(--cabin-i-house); }
+:root.cabin-apps-mac .menuItems .caMenuItem[data-category='PRIVATE'] { --cabin-ca-icon: var(--cabin-i-lock); }
+:root.cabin-apps-mac .menuItems .caMenuItem.statistics { --cabin-ca-icon: var(--cabin-i-bar-chart); }
+:root.cabin-apps-mac .menuItems .caMenuItem.caChangeLog { --cabin-ca-icon: var(--cabin-i-list); }
+:root.cabin-apps-mac .menuItems .caMenuItem.debugging { --cabin-ca-icon: var(--cabin-i-bug); }
+:root.cabin-apps-mac .menuItems .caMenuItem[onclick*='ca_settings'] { --cabin-ca-icon: var(--cabin-i-settings); }
+:root.cabin-apps-mac .menuItems .caMenuItem[onclick*='showCredits'] { --cabin-ca-icon: var(--cabin-i-info); }
+:root.cabin-apps-mac .menuItems .caMenuItem:has(> a[href*='forums.unraid.net']) { --cabin-ca-icon: var(--cabin-i-life-buoy); }
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EOF'
 /*
@@ -12927,6 +13079,342 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
         margin: 0.8rem 1.2rem;
         border-top-color: color-mix(in srgb, var(--tp-border) 70%, transparent);
     }
+}
+
+/* ==========================================================================
+   Apps (Community Applications), Mac App Store view (scripts/cabin-apps.js marks the lists).
+   Community Applications still draws and runs every card; here they are laid out as App Store
+   rows (icon, name, category, Get) and the Spotlight row as large banners.
+   ========================================================================== */
+:root.cabin-apps-mac:is(.Theme--black, .Theme--white) {
+    /* Sidebar: icons in the accent colour, compact rows, the selected one on a grey pill. */
+    & .menuItems:not(.menuShowing) {
+        width: 21rem;
+    }
+
+    & .menuItems .caMenuItem {
+        display: flex !important;
+        align-items: center;
+        gap: 1rem;
+    }
+
+    & .menuItems .caMenuItem::before {
+        flex: none;
+        width: 1.7rem;
+        height: 1.7rem;
+        background-color: var(--tp-primary);
+        -webkit-mask: var(--cabin-ca-icon, var(--cabin-i-dot)) center / contain no-repeat;
+        mask: var(--cabin-ca-icon, var(--cabin-i-dot)) center / contain no-repeat;
+        content: "";
+    }
+
+    &.Theme--black .menuItems .caMenuItem::before {
+        background-color: #6aa8ff;
+    }
+
+    &.cabin-accent-set .menuItems .caMenuItem::before {
+        background-color: var(--tp-primary);
+    }
+
+    & .menuItems li.caMenuItem:has(> a.caMenuItem)::before,
+    & .menuItems ul.nonselectMenu li:not(.caMenuItem)::before {
+        display: none;
+    }
+
+    & .menuItems .subCategory .caMenuItem::before {
+        width: 1.4rem;
+        height: 1.4rem;
+        opacity: 0.8;
+    }
+
+    /* Section headers: a hairline above, a bold title, "See All" at the right. */
+    & .ca_homeTemplatesHeader {
+        margin-top: 2.4rem !important;
+        padding-top: 1.6rem;
+        border-top: 1px solid var(--tp-border);
+        font-size: 2rem;
+    }
+
+    & .ca_homeTemplatesHeader:first-child {
+        margin-top: 0 !important;
+        padding-top: 0;
+        border-top: 0;
+    }
+
+    & .ca_homeTemplatesLine2 .homeMore::before {
+        color: var(--tp-primary);
+        font-weight: 500;
+    }
+
+    & .ca_homeTemplatesLine2 .homeMore::after {
+        display: none;
+    }
+
+    /* Lists of apps: a grid of rows, three across on a wide screen. */
+    & .cabin-ca-list {
+        display: grid !important;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 32rem), 1fr));
+        column-gap: 3.2rem;
+        row-gap: 0;
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+        flex-wrap: nowrap;
+        padding: 0.4rem 0 0;
+    }
+
+    /* The Apps home shows two rows a section; See All lists the rest. */
+    & .ca_homeTemplates.cabin-ca-list:not(.cabin-ca-banners) > :nth-child(n+7) {
+        display: none !important;
+    }
+
+    & .cabin-ca-cell {
+        display: block !important;
+        position: relative;
+        min-width: 0;
+        width: auto !important;
+        height: auto !important;
+        margin: 0 !important;
+        float: none !important;
+    }
+
+    & .cabin-ca-list :is(.ca_holder, .dockerHubHolder) {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas: "main actions";
+        align-items: center;
+        column-gap: 1.2rem;
+        float: none !important;
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 1.2rem 0.2rem !important;
+        border: 0 !important;
+        border-bottom: 1px solid var(--tp-border) !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        transform: none !important;
+        translate: none !important;
+        overflow: visible !important;
+    }
+
+    & .cabin-ca-list :is(.ca_holder, .dockerHubHolder):hover {
+        background: transparent !important;
+    }
+
+    & .cabin-ca-list :is(.ca_holder, .dockerHubHolder) > :is(.ca_backgroundClickable, .dockerCardBackground) {
+        grid-area: main;
+        display: grid !important;
+        grid-template-columns: 6.4rem minmax(0, 1fr);
+        grid-auto-rows: auto;
+        align-content: center;
+        column-gap: 1.3rem;
+        min-width: 0;
+        height: auto !important;
+    }
+
+    & .cabin-ca-list .ca_iconArea {
+        grid-row: 1 / span 3;
+        width: 6.4rem !important;
+        height: 6.4rem !important;
+        margin: 0 !important;
+    }
+
+    & .cabin-ca-list .ca_iconArea :is(img.ca_displayIcon, img.displayIcon) {
+        width: 6.4rem !important;
+        height: 6.4rem !important;
+    }
+
+    & .cabin-ca-list .ca_iconArea i.displayIcon {
+        width: 6.4rem;
+        height: 6.4rem;
+        font-size: 3.2rem;
+    }
+
+    & .cabin-ca-list .ca_applicationName {
+        grid-column: 2;
+        width: auto !important;
+        max-height: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: hidden;
+        font-size: 1.5rem;
+        line-height: 1.3;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    & .cabin-ca-list .ca_author {
+        display: none;
+    }
+
+    & .cabin-ca-list .cardCategory {
+        grid-column: 2;
+        margin: 0.2rem 0 0 !important;
+        color: var(--tp-muted);
+        font-size: 1.25rem;
+        font-weight: 400;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    & .cabin-ca-list :is(.ca_holder, .dockerHubHolder) > .ca_bottomLine {
+        grid-area: actions;
+        display: flex !important;
+        align-items: center;
+        gap: 0.6rem;
+        position: static !important;
+        top: auto !important;
+        translate: none !important;
+        margin: 0 !important;
+    }
+
+    & .cabin-ca-list .ca_bottomLine > :is(.infoButton, .supportButton, .supportButtonCardContext, span:not(.ca_multiselect)) {
+        display: none !important;
+    }
+
+    & .cabin-ca-list .ca_bottomLine .infoButton_docker {
+        display: inline-flex !important;
+    }
+
+    & .cabin-ca-list :is(.ca_holder, .dockerHubHolder) > :is(.cardDescription, .cardDescriptionRepo, .homespotlightIconArea),
+    & .cabin-ca-list :is(.ca_holder, .cabin-ca-cell) > [class*="CardBackground"]:not(.ca_backgroundClickable, .dockerCardBackground, .favCardBackground),
+    & .cabin-ca-list .tp-ca-badge {
+        display: none !important;
+    }
+
+    /* Get / Update / Open: the App Store's small grey pill with bold accent text. */
+    & .cabin-ca-list .ca_bottomLine :is(.actionsButton, .infoButtonAction, .infoButton_docker) {
+        min-width: 6.4rem;
+        height: 2.8rem;
+        margin: 0 !important;
+        padding: 0 1.4rem !important;
+        border: 0 !important;
+        border-radius: 999px !important;
+        color: #0a84ff !important;
+        font-size: 1.3rem !important;
+        font-weight: 700 !important;
+        line-height: 2.8rem !important;
+        text-align: center;
+        background: color-mix(in srgb, var(--tp-text) 8%, transparent) !important;
+        box-shadow: none !important;
+    }
+
+    &.cabin-accent-set .cabin-ca-list .ca_bottomLine :is(.actionsButton, .infoButtonAction, .infoButton_docker) {
+        color: var(--tp-primary) !important;
+    }
+
+    & .cabin-ca-list .ca_bottomLine :is(.actionsButton, .infoButtonAction):hover {
+        background: color-mix(in srgb, var(--tp-text) 14%, transparent) !important;
+    }
+
+    & .cabin-ca-list .ca_bottomLine [data-cabin-label] {
+        font-size: 0 !important;
+    }
+
+    & .cabin-ca-list .ca_bottomLine [data-cabin-label]::after {
+        font-size: 1.3rem;
+        content: attr(data-cabin-label);
+    }
+
+    & .cabin-ca-list .ca_bottomLine [data-cabin-label="Open"]:not(:hover) {
+        color: var(--tp-text) !important;
+    }
+
+    /* Spotlight: large banners, each on its own soft colour, two or three across. */
+    & .cabin-ca-list.cabin-ca-banners {
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 34rem), 1fr));
+        gap: 1.6rem;
+        padding-top: 0.8rem;
+    }
+
+    & .cabin-ca-banners :is(.ca_holder, .dockerHubHolder) {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas: "main main" "desc desc" "spot actions";
+        row-gap: 1rem;
+        min-height: 22rem;
+        padding: 2rem !important;
+        border: 0 !important;
+        border-radius: 20px !important;
+        background: var(--cabin-banner, var(--tp-subtle)) !important;
+        transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    & .cabin-ca-banners :is(.ca_holder, .dockerHubHolder):hover {
+        background: var(--cabin-banner, var(--tp-subtle)) !important;
+        box-shadow: 0 14px 34px rgb(0 0 0 / 0.14) !important;
+        transform: translateY(-2px) !important;
+    }
+
+    & .cabin-ca-banners :is(.ca_holder, .dockerHubHolder) > .ca_backgroundClickable {
+        grid-template-columns: 8rem minmax(0, 1fr);
+    }
+
+    & .cabin-ca-banners .ca_iconArea,
+    & .cabin-ca-banners .ca_iconArea :is(img.ca_displayIcon, img.displayIcon) {
+        width: 8rem !important;
+        height: 8rem !important;
+    }
+
+    & .cabin-ca-banners .ca_applicationName {
+        font-size: 2.2rem;
+        font-weight: 700;
+    }
+
+    & .cabin-ca-banners :is(.ca_holder, .dockerHubHolder) > :is(.cardDescription, .cardDescriptionRepo) {
+        grid-area: desc;
+        display: block !important;
+        position: static !important;
+        top: auto !important;
+        max-height: none !important;
+        color: var(--tp-text);
+        opacity: 0.8;
+    }
+
+    & .cabin-ca-banners :is(.ca_holder, .dockerHubHolder) > .homespotlightIconArea {
+        grid-area: spot;
+        position: static !important;
+        inset: auto !important;
+        width: auto !important;
+        height: auto !important;
+        padding: 0 !important;
+        border: 0 !important;
+        background: none !important;
+        box-shadow: none !important;
+        display: flex !important;
+        align-items: center;
+        gap: 0.6rem;
+        margin: 0 !important;
+        color: var(--tp-text);
+        font-size: 1.15rem;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        opacity: 0.75;
+    }
+
+    & .cabin-ca-banners .homespotlightIconArea img.spotlightIcon {
+        width: 1.8rem;
+        height: 1.8rem;
+    }
+
+    & .cabin-ca-banners .homespotlightIconArea > div {
+        margin: 0 !important;
+    }
+
+    & .cabin-ca-banners .ca_bottomLine :is(.actionsButton, .infoButtonAction) {
+        background: var(--tp-elevated) !important;
+    }
+
+    & .cabin-tint-blue { --cabin-banner: color-mix(in srgb, #0a84ff 16%, var(--tp-elevated)); }
+    & .cabin-tint-violet { --cabin-banner: color-mix(in srgb, #8e5cf7 16%, var(--tp-elevated)); }
+    & .cabin-tint-teal { --cabin-banner: color-mix(in srgb, #12b5a6 16%, var(--tp-elevated)); }
+    & .cabin-tint-orange { --cabin-banner: color-mix(in srgb, #ff9500 16%, var(--tp-elevated)); }
+    & .cabin-tint-pink { --cabin-banner: color-mix(in srgb, #ff375f 14%, var(--tp-elevated)); }
+    & .cabin-tint-green { --cabin-banner: color-mix(in srgb, #30b158 15%, var(--tp-elevated)); }
 }
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/styles/enhance.css <<'CABIN_PLUGIN_EOF'
@@ -25952,7 +26440,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.05.2320 is installed."
+echo "Cabin 2026.12.05.2340 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
