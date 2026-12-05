@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.05.1800"
+        version="2026.12.05.1830"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.05.1800
+###2026.12.05.1830
+- New: an iPhone-style tab bar along the bottom on phones, with four tabs you pick in Settings → Cabin and a More tab that slides up the whole menu.
 - Dashboard tiles: when a service can't be reached the tile now says why (nothing listening, timed out), and addresses pointing at this server are retried on 127.0.0.1.
 - New Dashboard tiles: Immich (photos, videos, library size), Duplicati (each backup job's last and next run, red when one fails), Cloudflare Tunnel (connected or down, number of links), Nimbus (running, with an open button) and Quick links (a grid of your apps). Set them up in Settings → Cabin → Dashboard tiles; keys and passwords stay on the server and never reach the browser.
 - Fixed: the top bar's meters and Quick actions button sat under Unraid's server name and buttons (which Unraid lays over the bar's right end). They now follow the page name on the left, and the meters step aside if they would still reach it.
@@ -66,10 +67,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.1800" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.1830" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.1800" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.1830" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -89,6 +90,7 @@ if (($cabin['dark_style'] ?? 'dark') == 'oled') $cabinClasses[] = 'cabin-oled';
 $cabinBackground = (string) ($cabin['bg'] ?? 'theme');
 if ($cabinBackground == 'color') $cabinClasses[] = 'cabin-bg-color';
 if ($cabinBackground == 'photo') $cabinClasses[] = 'cabin-bg-photo';
+if (($cabin['tabbar'] ?? 'yes') === 'yes') $cabinClasses[] = 'cabin-tabbar';
 $cabinClasses[] = 'cabin-motion-' . (in_array($cabin['motion'] ?? 'subtle', ['none', 'subtle', 'playful'], true) ? ($cabin['motion'] ?? 'subtle') : 'subtle');
 // Display Settings, "Favorites enabled" set to No also turns off the theme's starred cards.
 if (($display['favorites'] ?? 'yes') == 'no') $cabinClasses[] = 'tp-no-favourites';
@@ -404,8 +406,9 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <?php endif; ?>
 <?php if ($cabinClasses): ?>
 <script>document.documentElement.classList.add(...<?= json_encode($cabinClasses) ?>);</script>
+<script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.05.1800', -4) === '-dev'): ?>
+<?php if (substr('2026.12.05.1830', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -427,7 +430,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.05.1800: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.05.1830: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -863,6 +866,30 @@ _(Navigation layout)_:
 > Moves the main menu into a sidebar on screens at least 1024 pixels wide. Needs a top-navigation
 > Dynamix theme (Black or White).
 
+_(Phone tab bar)_:
+: <select name="tabbar">
+  <?=mk_option($cabin['tabbar'] ?? 'yes', "yes", _("Shown on phones"))?>
+  <?=mk_option($cabin['tabbar'] ?? 'yes', "no", _("Hidden"))?>
+  </select>
+
+_(Tab bar tabs)_:
+: <?php $cabinTabNames = ['Dashboard','Main','Shares','Docker','VMs','Apps','Plugins','Settings','Tools','Users','Stats'];
+$cabinTabPick = array_pad(array_slice(explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'), 0, 4), 4, '');
+foreach ($cabinTabPick as $cabinIndex => $cabinTab): ?><select class="cabin-tab-pick" style="min-width:0;width:auto;margin-right:.6rem"><?php foreach ($cabinTabNames as $cabinName): ?><?=mk_option($cabinTab, $cabinName, _($cabinName))?><?php endforeach; ?></select><?php endforeach; ?><input type="hidden" name="tabbar_tabs" id="cabin-tabbar-tabs" value="<?= htmlspecialchars($cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings') ?>">
+
+> On screens narrower than 768 pixels (iPhone), a bar along the bottom with these four tabs and a
+> **More** tab that opens the rest of the menu.
+
+<script>
+document.querySelectorAll('.cabin-tab-pick').forEach(function (pick) {
+  pick.addEventListener('change', function () {
+    var field = document.getElementById('cabin-tabbar-tabs');
+    field.value = Array.from(document.querySelectorAll('.cabin-tab-pick')).map(function (s) { return s.value; }).join(',');
+    ['input', 'change'].forEach(function (type) { field.dispatchEvent(new Event(type, { bubbles: true })); });
+  });
+});
+</script>
+
 _(Page enhancements)_:
 : <select name="enhance">
   <?=mk_option($cabin['enhance'], "yes", _("Enabled"))?>
@@ -1285,6 +1312,8 @@ duplicati_password=""
 tunnel_url=""
 nimbus_url=""
 links=""
+tabbar="yes"
+tabbar_tabs="Dashboard,Main,Docker,Settings"
 CABIN_PLUGIN_EOF
 base64 -d > /usr/local/emhttp/plugins/Cabin/fonts/instrument-sans-400.woff2 <<'CABIN_PLUGIN_EOF'
 d09GMgABAAAAAEHcABAAAAAAlAAAAEF5AAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGoIQG4GIDByG
@@ -4716,8 +4745,67 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin.js <<'CABIN_PLUGIN_EOF'
     });
   }
 
+  /**
+   * Phone tab bar (screens under 768 px): the tabs picked in Cabin's settings plus More, which
+   * opens a sheet with the whole menu. Links come from Unraid's own menu, so they always match.
+   */
+  function tabBar() {
+    if (!document.documentElement.classList.contains('cabin-tabbar') || document.querySelector('.cabin-tabbar-nav')) return;
+    const links = Array.from(document.querySelectorAll('#menu .nav-tile:not(.right) .nav-item a[href]'));
+    if (!links.length) return;
+    const tabOf = function (link) {
+      const path = (link.getAttribute('href') || '').replace(/\/+$/, '');
+      return path.slice(path.lastIndexOf('/') + 1);
+    };
+    const here = location.pathname.split('/').filter(Boolean)[0] || 'Dashboard';
+    const bar = element('nav', 'cabin-tabbar-nav');
+    bar.setAttribute('aria-label', 'Tabs');
+    const add = function (tab, label, href) {
+      const link = element(href ? 'a' : 'button', '');
+      link.dataset.tab = tab;
+      if (href) link.href = href; else link.type = 'button';
+      link.append(element('i', ''), element('span', '', label));
+      bar.append(link);
+      return link;
+    };
+    const picked = (window.cabinTabs || ['Dashboard', 'Main', 'Docker', 'Settings']).slice(0, 4);
+    let current = false;
+    picked.forEach(function (tab) {
+      const source = links.find(function (link) { return tabOf(link) === tab; });
+      if (!source) return;
+      const link = add(tab, source.textContent.trim() || tab, source.getAttribute('href'));
+      if (tab === here) { link.classList.add('cabin-on'); current = true; }
+    });
+    const more = add('More', 'More');
+    if (!current) more.classList.add('cabin-on');
+
+    const sheet = element('div', 'cabin-sheet');
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-label', 'Menu');
+    const panel = element('div', 'cabin-sheet-panel');
+    panel.append(element('div', 'cabin-sheet-grip'));
+    const grid = element('div', 'cabin-sheet-grid');
+    links.forEach(function (source) {
+      const link = element('a', tabOf(source) === here ? 'cabin-on' : '');
+      link.href = source.getAttribute('href');
+      link.append(element('i', ''), element('span', '', source.textContent.trim()));
+      grid.append(link);
+    });
+    panel.append(grid);
+    sheet.append(panel);
+    const close = function () { document.documentElement.classList.remove('cabin-sheet-open'); };
+    more.addEventListener('click', function () { document.documentElement.classList.toggle('cabin-sheet-open'); });
+    sheet.addEventListener('click', function (event) { if (event.target === sheet) close(); });
+    document.addEventListener('keydown', function (event) { if (event.key === 'Escape') close(); });
+    document.body.append(sheet, bar);
+
+    // Lets the bar sit above the iPhone home indicator.
+    const meta = document.querySelector('meta[name="viewport"]');
+    if (meta && !/viewport-fit/.test(meta.content)) meta.content += ', viewport-fit=cover';
+  }
+
   function start() {
-    [brand, menuGroups, topTools, dashboardUsage].forEach(function (piece) {
+    [brand, menuGroups, topTools, dashboardUsage, tabBar].forEach(function (piece) {
       try { piece(); } catch (error) { console.error('Cabin:', error); }
     });
   }
@@ -10358,12 +10446,14 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-icons.css <<'CABIN_PLUGIN_EOF
     --cabin-i-heart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z'/%3E%3Cpath d='M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27'/%3E%3C/svg%3E");
     --cabin-i-database: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cellipse cx='12' cy='5' rx='9' ry='3'/%3E%3Cpath d='M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0'/%3E%3C/svg%3E");
     --cabin-i-disc: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3C/svg%3E");
+    --cabin-i-more: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3Ccircle cx='19' cy='12' r='1'/%3E%3Ccircle cx='5' cy='12' r='1'/%3E%3C/svg%3E");
     --cabin-i-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3Ccircle cx='9' cy='9' r='2'/%3E%3Cpath d='m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21'/%3E%3C/svg%3E");
     --cabin-i-archive: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='20' height='5' x='2' y='3' rx='1'/%3E%3Cpath d='M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4'/%3E%3C/svg%3E");
     --cabin-i-cloud: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z'/%3E%3C/svg%3E");
     --cabin-i-cloud-up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z'/%3E%3Cpath d='M12 13v6M9.5 15.5 12 13l2.5 2.5'/%3E%3C/svg%3E");
     --cabin-i-link: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/%3E%3C/svg%3E");
 }
+.cabin-tabbar-nav [data-tab="More"] { --cabin-nav-icon: var(--cabin-i-more); }
 
 /* Main menu: every tab gets a line icon; tabs other plugins add get a small dot. */
 :root:is(.Theme--black, .Theme--white) #menu .nav-tile:not(.right) .nav-item a:before {
@@ -10377,18 +10467,18 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-icons.css <<'CABIN_PLUGIN_EOF
     mask: var(--cabin-nav-icon, var(--cabin-i-dot)) center / contain no-repeat;
     content: "" !important;
 }
-:root:is(.Theme--black, .Theme--white) #menu .nav-tile:not(.right) .nav-item a[href$="/Dashboard"] { --cabin-nav-icon: var(--cabin-i-dashboard); }
-:root:is(.Theme--black, .Theme--white) #menu .nav-tile:not(.right) .nav-item a[href$="/Main"] { --cabin-nav-icon: var(--cabin-i-drive); }
-:root:is(.Theme--black, .Theme--white) #menu .nav-tile:not(.right) .nav-item a[href$="/Shares"] { --cabin-nav-icon: var(--cabin-i-folder); }
-:root:is(.Theme--black, .Theme--white) #menu .nav-tile:not(.right) .nav-item a[href$="/Users"] { --cabin-nav-icon: var(--cabin-i-users); }
-:root:is(.Theme--black, .Theme--white) #menu .nav-tile:not(.right) .nav-item a[href$="/Settings"] { --cabin-nav-icon: var(--cabin-i-settings); }
-:root:is(.Theme--black, .Theme--white) #menu .nav-tile:not(.right) .nav-item a[href$="/Plugins"] { --cabin-nav-icon: var(--cabin-i-plug); }
-:root:is(.Theme--black, .Theme--white) #menu .nav-tile:not(.right) .nav-item a[href$="/Docker"] { --cabin-nav-icon: var(--cabin-i-container); }
-:root:is(.Theme--black, .Theme--white) #menu .nav-tile:not(.right) .nav-item a[href$="/VMs"] { --cabin-nav-icon: var(--cabin-i-monitor); }
-:root:is(.Theme--black, .Theme--white) #menu .nav-tile:not(.right) .nav-item a[href$="/Apps"] { --cabin-nav-icon: var(--cabin-i-grid); }
-:root:is(.Theme--black, .Theme--white) #menu .nav-tile:not(.right) .nav-item a[href$="/Stats"] { --cabin-nav-icon: var(--cabin-i-chart); }
-:root:is(.Theme--black, .Theme--white) #menu .nav-tile:not(.right) .nav-item a[href$="/Tools"] { --cabin-nav-icon: var(--cabin-i-wrench); }
-:root:is(.Theme--black, .Theme--white) #menu .nav-tile:not(.right) .nav-item a[href$="/Favorites"] { --cabin-nav-icon: var(--cabin-i-star); }
+:root:is(.Theme--black, .Theme--white) :is(#menu .nav-tile:not(.right) .nav-item, .cabin-sheet) a[href$="/Dashboard"], .cabin-tabbar-nav a[data-tab="Dashboard"] { --cabin-nav-icon: var(--cabin-i-dashboard); }
+:root:is(.Theme--black, .Theme--white) :is(#menu .nav-tile:not(.right) .nav-item, .cabin-sheet) a[href$="/Main"], .cabin-tabbar-nav a[data-tab="Main"] { --cabin-nav-icon: var(--cabin-i-drive); }
+:root:is(.Theme--black, .Theme--white) :is(#menu .nav-tile:not(.right) .nav-item, .cabin-sheet) a[href$="/Shares"], .cabin-tabbar-nav a[data-tab="Shares"] { --cabin-nav-icon: var(--cabin-i-folder); }
+:root:is(.Theme--black, .Theme--white) :is(#menu .nav-tile:not(.right) .nav-item, .cabin-sheet) a[href$="/Users"], .cabin-tabbar-nav a[data-tab="Users"] { --cabin-nav-icon: var(--cabin-i-users); }
+:root:is(.Theme--black, .Theme--white) :is(#menu .nav-tile:not(.right) .nav-item, .cabin-sheet) a[href$="/Settings"], .cabin-tabbar-nav a[data-tab="Settings"] { --cabin-nav-icon: var(--cabin-i-settings); }
+:root:is(.Theme--black, .Theme--white) :is(#menu .nav-tile:not(.right) .nav-item, .cabin-sheet) a[href$="/Plugins"], .cabin-tabbar-nav a[data-tab="Plugins"] { --cabin-nav-icon: var(--cabin-i-plug); }
+:root:is(.Theme--black, .Theme--white) :is(#menu .nav-tile:not(.right) .nav-item, .cabin-sheet) a[href$="/Docker"], .cabin-tabbar-nav a[data-tab="Docker"] { --cabin-nav-icon: var(--cabin-i-container); }
+:root:is(.Theme--black, .Theme--white) :is(#menu .nav-tile:not(.right) .nav-item, .cabin-sheet) a[href$="/VMs"], .cabin-tabbar-nav a[data-tab="VMs"] { --cabin-nav-icon: var(--cabin-i-monitor); }
+:root:is(.Theme--black, .Theme--white) :is(#menu .nav-tile:not(.right) .nav-item, .cabin-sheet) a[href$="/Apps"], .cabin-tabbar-nav a[data-tab="Apps"] { --cabin-nav-icon: var(--cabin-i-grid); }
+:root:is(.Theme--black, .Theme--white) :is(#menu .nav-tile:not(.right) .nav-item, .cabin-sheet) a[href$="/Stats"], .cabin-tabbar-nav a[data-tab="Stats"] { --cabin-nav-icon: var(--cabin-i-chart); }
+:root:is(.Theme--black, .Theme--white) :is(#menu .nav-tile:not(.right) .nav-item, .cabin-sheet) a[href$="/Tools"], .cabin-tabbar-nav a[data-tab="Tools"] { --cabin-nav-icon: var(--cabin-i-wrench); }
+:root:is(.Theme--black, .Theme--white) :is(#menu .nav-tile:not(.right) .nav-item, .cabin-sheet) a[href$="/Favorites"], .cabin-tabbar-nav a[data-tab="Favorites"] { --cabin-nav-icon: var(--cabin-i-star); }
 
 /* Dashboard tile headers: Unraid's icon font glyph replaced by the matching line icon. */
 :root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-performance::before,
@@ -11028,6 +11118,143 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
         border-radius: 10px;
         font: 700 1.4rem/1 var(--tp-font-heading);
         background: var(--tp-elevated);
+    }
+}
+
+/* ==========================================================================
+   Phone tab bar and More sheet (cabin.js tabBar), screens under 768 px
+   ========================================================================== */
+.cabin-tabbar-nav,
+.cabin-sheet {
+    display: none;
+}
+
+@media (max-width: 767px) {
+    :root.cabin-tabbar:is(.Theme--black, .Theme--white) {
+        & body {
+            padding-bottom: calc(6.4rem + env(safe-area-inset-bottom)) !important;
+        }
+
+        & .cabin-tabbar-nav {
+            position: fixed;
+            inset: auto 0 0 0;
+            z-index: 10010;
+            display: grid;
+            grid-auto-columns: 1fr;
+            grid-auto-flow: column;
+            padding: 0.6rem 0.8rem calc(0.6rem + env(safe-area-inset-bottom));
+            border-top: 1px solid var(--tp-border);
+            background: color-mix(in srgb, var(--tp-elevated) 94%, transparent);
+            -webkit-backdrop-filter: saturate(1.6) blur(18px);
+            backdrop-filter: saturate(1.6) blur(18px);
+        }
+
+        & .cabin-tabbar-nav > :is(a, button) {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.4rem 0;
+            border: 0 !important;
+            color: var(--tp-muted) !important;
+            font: 500 1.05rem/1.2 var(--tp-font-body, inherit);
+            text-decoration: none;
+            background: none !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
+            min-width: 0 !important;
+            height: auto !important;
+            margin: 0 !important;
+            -webkit-tap-highlight-color: transparent;
+            cursor: pointer;
+        }
+
+        & .cabin-tabbar-nav > .cabin-on {
+            color: var(--tp-text) !important;
+        }
+
+        & .cabin-tabbar-nav i,
+        & .cabin-sheet-grid i {
+            display: block;
+            width: 2.4rem;
+            height: 2.4rem;
+            background-color: currentColor;
+            -webkit-mask: var(--cabin-nav-icon, var(--cabin-i-dot)) center / contain no-repeat;
+            mask: var(--cabin-nav-icon, var(--cabin-i-dot)) center / contain no-repeat;
+        }
+
+        & .cabin-tabbar-nav > .cabin-on i {
+            transform: scale(1.06);
+        }
+
+        & .cabin-sheet {
+            position: fixed;
+            inset: 0;
+            z-index: 10005;
+            display: flex;
+            align-items: flex-end;
+            background: rgb(0 0 0 / 0.35);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.22s ease;
+        }
+
+        &.cabin-sheet-open .cabin-sheet {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        & .cabin-sheet-panel {
+            width: 100%;
+            padding: 0.8rem 1.6rem calc(8rem + env(safe-area-inset-bottom));
+            border-radius: 22px 22px 0 0;
+            background: var(--tp-elevated);
+            box-shadow: 0 -10px 40px rgb(0 0 0 / 0.18);
+            transform: translateY(100%);
+            transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        &.cabin-sheet-open .cabin-sheet-panel {
+            transform: none;
+        }
+
+        & .cabin-sheet-grip {
+            width: 3.6rem;
+            height: 0.5rem;
+            margin: 0 auto 1.4rem;
+            border-radius: 999px;
+            background: var(--tp-border);
+        }
+
+        & .cabin-sheet-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 0.8rem;
+        }
+
+        & .cabin-sheet-grid a {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.6rem;
+            padding: 1.2rem 0.4rem;
+            border-radius: 14px;
+            color: var(--tp-text);
+            font-size: 1.15rem;
+            font-weight: 500;
+            text-align: center;
+            text-decoration: none;
+            background: var(--tp-subtle);
+        }
+
+        & .cabin-sheet-grid a.cabin-on {
+            color: var(--tp-primary-text);
+            background: var(--tp-primary);
+        }
+    }
+
+    :root.cabin-tabbar.cabin-motion-none :is(.cabin-sheet, .cabin-sheet-panel) {
+        transition: none;
     }
 }
 CABIN_PLUGIN_EOF
@@ -24051,7 +24278,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.05.1800 is installed."
+echo "Cabin 2026.12.05.1830 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
