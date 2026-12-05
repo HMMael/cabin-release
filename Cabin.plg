@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.06.0010"
+        version="2026.12.06.0020"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.06.0010
+###2026.12.06.0020
+- Apps: the app panel now measures its first content against the CLOSE bar after it opens and loads, so the icon is never under the bar.
 - Apps: the app panel's content starts below the CLOSE bar, so the icon is no longer cut off.
 - The "Cabin updated" window now lists what's new in each version (Cabin ships its own notes), with an All changes link.
 - Apps, Mac App Store view: short shelves now spread across all three columns; the Info panel's icon is no longer cut off under the CLOSE bar, and is a rounded App Store icon with a blue Install button.
@@ -86,10 +87,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.06.0010" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.06.0020" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.06.0010" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.06.0020" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -446,7 +447,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(($cabin['docker_view'] ?? 'compact') === 'full' ? 'full' : 'compact') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.06.0010', -4) === '-dev'): ?>
+<?php if (substr('2026.12.06.0020', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -468,7 +469,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.06.0010: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.06.0020: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -1441,6 +1442,11 @@ foreach (($disks ?? []) as $cabinDisk) {
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/changelog.json <<'CABIN_PLUGIN_EOF'
 [
+ {
+  "version": "2026.12.06.0020",
+  "date": "2026-12-05T17:52:07-05:00",
+  "notes": "- Apps: the app panel now measures its first content against the CLOSE bar after it opens and loads, so the icon is never under the bar."
+ },
  {
   "version": "2026.12.06.0010",
   "date": "2026-12-05T17:46:06-05:00",
@@ -4775,16 +4781,30 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-apps.js <<'CABIN_PLUGIN_EOF'
     const panel = document.querySelector('.sidenav');
     if (!panel || panel.dataset.cabinOffset) return;
     panel.dataset.cabinOffset = '1';
+    const content = panel.querySelector('#sidenavContent') || panel;
+    let extra = 0;
+    // Measures where the bar ends and where the panel's first content starts, at the top of the
+    // panel, and moves the content down by the difference (never up past where it started).
     const fit = function () {
+      if (!panel.classList.contains('sidenavShow') || panel.scrollTop > 4) return;
       const bar = document.querySelector('.popupCloseArea');
-      if (!bar || !panel.classList.contains('sidenavShow')) return;
-      panel.style.paddingTop = '';
-      const overlap = bar.getBoundingClientRect().bottom - panel.getBoundingClientRect().top;
-      if (overlap > 0) panel.style.paddingTop = Math.ceil(overlap + 8) + 'px';
+      const first = content.querySelector('.ca_popupIconArea, img.popupIcon, .popupInfo') || content.firstElementChild;
+      if (!bar || !first) return;
+      const barBottom = bar.getBoundingClientRect().bottom;
+      const top = first.getBoundingClientRect().top;
+      const needed = Math.ceil(barBottom + 12 - (top - extra));
+      const next = Math.max(0, needed);
+      if (Math.abs(next - extra) < 2) return;
+      extra = next;
+      content.style.setProperty('padding-top', extra + 'px', 'important');
     };
-    new MutationObserver(function () { requestAnimationFrame(fit); }).observe(panel, { attributes: true, attributeFilter: ['class'] });
+    const soon = function () { [0, 120, 350, 700, 1200].forEach(function (delay) { setTimeout(fit, delay); }); };
+    new MutationObserver(soon).observe(panel, { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(soon).observe(content, { childList: true });
+    panel.addEventListener('transitionend', fit);
+    panel.addEventListener('load', fit, true);
     window.addEventListener('resize', fit);
-    fit();
+    soon();
   }
 
   function start() {
@@ -26798,7 +26818,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.06.0010 is installed."
+echo "Cabin 2026.12.06.0020 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
