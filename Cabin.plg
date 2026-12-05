@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.05.1330"
+        version="2026.12.05.1400"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,9 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.05.1330
+###2026.12.05.1400
+- New: sidebar colour (with the top bar), one for Light and one for Dark / OLED; the text on it adjusts itself to stay readable.
+- The sidebar's divider line follows the sidebar's text colour, so it shows in Light too.
 - Fixed: background and login photos now upload. They are shrunk in the browser to 2560 pixels first, and sent the way Unraid accepts (a multipart upload never reached the server).
 - Fixed: the server badge in the header was white-on-white in Dark mode; it is now a neutral circle.
 - Fixed: background photo upload could hang on "Uploading…"; it now shows progress and says exactly what went wrong.
@@ -54,10 +56,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.1330" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.1400" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.1330" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.1400" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -127,6 +129,23 @@ if ($cabinHex !== ''):
 <style id="cabin-accent">
 :root:root:root.Theme--white { <?= cabin_accent_vars($cabinModes['white']) ?> }
 :root:root:root.Theme--black { <?= cabin_accent_vars($cabinModes['black']) ?> }
+</style>
+<?php endif; ?>
+<?php
+// Cabin: sidebar (and top bar) colour per mode, from the settings page. The text on it is white
+// or near-black, whichever reads better, and the secondary text a mix of the two.
+$cabinSidebarRules = [];
+foreach (['white' => 'sidebar_light', 'black' => 'sidebar_dark'] as $cabinMode => $cabinKey) {
+    $cabinSide = function_exists('cabin_accent_hex') ? cabin_accent_hex($cabin[$cabinKey] ?? '') : '';
+    if ($cabinSide === '') continue;
+    $cabinSideText = cabin_contrast($cabinSide, '#ffffff') >= cabin_contrast($cabinSide, '#15171c') ? '#ffffff' : '#15171c';
+    $cabinSidebarRules[] = ":root:root.Theme--$cabinMode { --tp-custom-header-bg: $cabinSide; --tp-custom-header-text: $cabinSideText; --tp-custom-header-muted: color-mix(in srgb, $cabinSideText 62%, $cabinSide); }";
+}
+?>
+<?php if ($cabinSidebarRules): ?>
+<style id="cabin-sidebar">
+<?= implode("\n", $cabinSidebarRules) ?>
+
 </style>
 <?php endif; ?>
 <?php
@@ -370,7 +389,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <?php if ($cabinClasses): ?>
 <script>document.documentElement.classList.add(...<?= json_encode($cabinClasses) ?>);</script>
 <?php endif; ?>
-<?php if (substr('2026.12.05.1330', -4) === '-dev'): ?>
+<?php if (substr('2026.12.05.1400', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -392,7 +411,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.05.1330: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.05.1400: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -559,6 +578,15 @@ _(Dark style)_:
   </select>
 
 > **OLED black** uses true black backgrounds whenever Cabin is dark: easier on OLED screens at night.
+
+_(Sidebar colour, Light)_:
+: <span class="tft-accent"><input type="color" id="cabin-side-light-pick" aria-label="_(Pick the sidebar colour in Light)_" value="<?= htmlspecialchars(preg_match('/^#[0-9a-fA-F]{6}$/', $cabin['sidebar_light'] ?? '') ? $cabin['sidebar_light'] : '#f7f7f8') ?>"><input type="text" name="sidebar_light" id="cabin-side-light" maxlength="7" placeholder="_(Default)_" pattern="#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})" value="<?= htmlspecialchars($cabin['sidebar_light'] ?? '') ?>"><input type="button" value="_(Default)_" onclick="cabinClear('cabin-side-light')"></span>
+
+_(Sidebar colour, Dark)_:
+: <span class="tft-accent"><input type="color" id="cabin-side-dark-pick" aria-label="_(Pick the sidebar colour in Dark)_" value="<?= htmlspecialchars(preg_match('/^#[0-9a-fA-F]{6}$/', $cabin['sidebar_dark'] ?? '') ? $cabin['sidebar_dark'] : '#16171a') ?>"><input type="text" name="sidebar_dark" id="cabin-side-dark" maxlength="7" placeholder="_(Default)_" pattern="#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})" value="<?= htmlspecialchars($cabin['sidebar_dark'] ?? '') ?>"><input type="button" value="_(Default)_" onclick="cabinClear('cabin-side-dark')"></span>
+
+> The colour of the sidebar and the top bar, one for Light and one for Dark / OLED. The text on it
+> turns white or dark by itself so it stays readable. **Default** goes back to Cabin's own.
 
 _(Background)_:
 : <select name="bg" id="cabin-bg" onchange="cabinRows()">
@@ -735,6 +763,14 @@ function cabinRemove(kind) {
     status.textContent = 'Removed.';
   });
 }
+/** Empties a colour field (back to Cabin's default) and enables "Apply". */
+function cabinClear(fieldId) {
+  var field = document.getElementById(fieldId);
+  field.value = '';
+  ['input', 'change'].forEach(function (type) { field.dispatchEvent(new Event(type, { bubbles: true })); });
+}
+cabinPair('cabin-side-light-pick', 'cabin-side-light');
+cabinPair('cabin-side-dark-pick', 'cabin-side-dark');
 cabinPair('cabin-bg-pick', 'cabin-bg-color');
 cabinPair('cabin-login-pick', 'cabin-login-color');
 cabinRows();
@@ -1112,6 +1148,8 @@ bg_dim="40"
 login_bg="theme"
 login_color=""
 motion="subtle"
+sidebar_light=""
+sidebar_dark=""
 CABIN_PLUGIN_EOF
 base64 -d > /usr/local/emhttp/plugins/Cabin/fonts/instrument-sans-400.woff2 <<'CABIN_PLUGIN_EOF'
 d09GMgABAAAAAEHcABAAAAAAlAAAAEF5AAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGoIQG4GIDByG
@@ -14184,7 +14222,7 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/layout-sidebar.css <<'CABIN_PLUGIN_
 @media (min-width: 1024px) {
     :root.tp-sidebar.Theme--nav-top {
         --tp-sidebar-width: 22rem;
-        --tp-sidebar-line: rgba(255, 255, 255, 0.08);
+        --tp-sidebar-line: color-mix(in srgb, var(--tp-header-text, #ffffff) 9%, transparent);
 
         /* The Apps tab keeps its search bar below a top menu; with the menu in the sidebar it
            belongs at the very top. With a unit: Community Applications adds it up in a calc(),
@@ -22567,7 +22605,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.05.1330 is installed."
+echo "Cabin 2026.12.05.1400 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
