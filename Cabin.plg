@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.05.1630"
+        version="2026.12.05.1730"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.05.1630
+###2026.12.05.1730
+- New Dashboard tiles: Immich (photos, videos, library size), Duplicati (each backup job's last and next run, red when one fails), Cloudflare Tunnel (connected or down, number of links), Nimbus (running, with an open button) and Quick links (a grid of your apps). Set them up in Settings → Cabin → Dashboard tiles; keys and passwords stay on the server and never reach the browser.
 - Fixed: the top bar's meters and Quick actions button sat under Unraid's server name and buttons (which Unraid lays over the bar's right end). They now follow the page name on the left, and the meters step aside if they would still reach it.
 - Dashboard: the System tile's rings are now labelled bars (RAM, boot device, log filesystem, Docker vdisk), amber or red when they run high.
 - Dashboard: pools and the array get a usage bar under their "used of" line; the summary strip at the top is gone (the top bar has the live meters).
@@ -64,10 +65,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.1630" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.1730" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.1630" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.1730" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -114,6 +115,9 @@ if (isset($themeHelper) && method_exists($themeHelper, 'isTopNavTheme') && !$the
 <link type="text/css" rel="stylesheet" href="<?php autov('/plugins/Cabin/styles/cabin-icons.css') ?>">
 <link type="text/css" rel="stylesheet" href="<?php autov('/plugins/Cabin/styles/cabin-layout.css') ?>">
 <script defer src="<?php autov('/plugins/Cabin/scripts/cabin.js') ?>"></script>
+<?php if (rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/') === '/Dashboard'): ?>
+<script defer src="<?php autov('/plugins/Cabin/scripts/cabin-tiles.js') ?>"></script>
+<?php endif; ?>
 <?php
 // Display Settings, header custom text, secondary text and background colours: the theme sets
 // Unraid's header variables itself, so the chosen colours are handed to it under its own names.
@@ -400,7 +404,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <?php if ($cabinClasses): ?>
 <script>document.documentElement.classList.add(...<?= json_encode($cabinClasses) ?>);</script>
 <?php endif; ?>
-<?php if (substr('2026.12.05.1630', -4) === '-dev'): ?>
+<?php if (substr('2026.12.05.1730', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -422,7 +426,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.05.1630: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.05.1730: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -787,6 +791,58 @@ cabinPair('cabin-login-pick', 'cabin-login-color');
 cabinRows();
 </script>
 
+<div class="title"><span class="left"><i class="fa fa-th-large title"></i>_(Dashboard tiles)_</span></div>
+
+> Extra tiles on the Dashboard. Each one shows once its address is filled in; Unraid's
+> Content Manager (the Dashboard's settings) can hide or move them like any other tile. Keys and
+> passwords stay on your server's flash drive: the Dashboard only ever receives the figures.
+
+_(Immich address)_:
+: <input type="url" name="immich_url" placeholder="http://192.168.1.125:2283" value="<?= htmlspecialchars($cabin['immich_url'] ?? '') ?>">
+
+_(Immich API key)_:
+: <input type="password" name="immich_key" autocomplete="off" placeholder="_(API key from an admin account)_" value="<?= htmlspecialchars($cabin['immich_key'] ?? '') ?>">
+
+> In Immich, signed in as an admin: profile picture → **Account Settings** → **API Keys** → **New
+> API Key** (permission **server.statistics**, or all). The tile shows photos, videos and library size.
+
+_(Duplicati address)_:
+: <input type="url" name="duplicati_url" placeholder="http://192.168.1.125:8200" value="<?= htmlspecialchars($cabin['duplicati_url'] ?? '') ?>">
+
+_(Duplicati password)_:
+: <input type="password" name="duplicati_password" autocomplete="off" placeholder="_(Its web page password, if it has one)_" value="<?= htmlspecialchars($cabin['duplicati_password'] ?? '') ?>">
+
+> The tile lists each backup job with its last and next run, and turns red when one fails.
+
+_(Tunnel metrics address)_:
+: <input type="url" name="tunnel_url" placeholder="http://192.168.1.125:2000" value="<?= htmlspecialchars($cabin['tunnel_url'] ?? '') ?>">
+
+> Needs the cloudflared container's `TUNNEL_METRICS` variable set to `0.0.0.0:2000` and port 2000
+> mapped. The tile shows whether the tunnel is connected to Cloudflare, and on how many links.
+
+_(Nimbus address)_:
+: <input type="url" name="nimbus_url" placeholder="http://192.168.1.125:8090" value="<?= htmlspecialchars($cabin['nimbus_url'] ?? '') ?>">
+
+> Shows whether Nimbus is running, with a button to open it. Storage figures follow with the next
+> Nimbus update.
+
+_(Quick links)_:
+: <textarea id="cabin-links-edit" rows="6" placeholder="Immich | http://192.168.1.125:2283&#10;Vaultwarden | https://jones.systemjones.com" style="width:100%;max-width:56rem"><?= htmlspecialchars(implode("\n", array_filter(preg_split('/\s*;;\s*/', trim((string) ($cabin['links'] ?? '')))))) ?></textarea><input type="hidden" name="links" id="cabin-links" value="<?= htmlspecialchars($cabin['links'] ?? '') ?>">
+
+> One app per line: its name, a `|`, and its address. They show as a grid of buttons on a Quick
+> links tile.
+
+<script>
+// The quick links travel as one setting: the lines are joined with ";;" for the settings file.
+document.getElementById('cabin-links-edit').addEventListener('input', function () {
+  var field = document.getElementById('cabin-links');
+  field.value = this.value.split('\n').map(function (line) { return line.trim(); }).filter(Boolean).join(' ;; ');
+  ['input', 'change'].forEach(function (type) { field.dispatchEvent(new Event(type, { bubbles: true })); });
+});
+</script>
+
+<div class="title"><span class="left"><i class="fa fa-font title"></i>_(Fonts and layout)_</span></div>
+
 _(Fonts)_:
 : <select name="font">
   <?=mk_option($cabin['font'] ?? 'cabin', "cabin", _("Cabin: Instrument Sans"))?>
@@ -1107,6 +1163,66 @@ If the theme ever makes a page unusable, open any page with `?cabin=off` added t
 for example `/Dashboard?cabin=off`. The plugin then loads nothing in that browser until you open
 a page with `?cabin=on`. <?= !empty($_COOKIE['cabin_off']) ? '**The switch is currently off in this browser.**' : '' ?>
 CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/CabinTiles.page <<'CABIN_PLUGIN_EOF'
+Menu="Dashboard:0"
+Cond="version_compare(parse_ini_file('/etc/unraid-version')['version'],'6.11.9','>')"
+---
+<?PHP
+// Cabin's Dashboard tiles, through Unraid's own custom tile mechanism ($mytiles): Immich,
+// Duplicati, Cloudflare Tunnel, Nimbus and Quick links. Each shows only once it is set up on
+// the settings page; scripts/cabin-tiles.js fills them from include/tiles.php, which keeps the
+// keys and passwords on the server. Unraid's Content Manager can hide or move them like its own.
+$cabinTileCfg = parse_plugin_cfg('Cabin');
+if (($cabinTileCfg['theme'] ?? 'yes') === 'yes') {
+    $cabinTileHead = function (string $id, string $title, string $icon, string $line, string $open = '') {
+        $link = $open !== '' ? "<a href='" . htmlspecialchars($open, ENT_QUOTES) . "' target='_blank' rel='noopener' title='Open $title'><i class='fa fa-fw fa-external-link control'></i></a>" : '';
+        return "<tbody id='$id' title='$title'><tr><td><span class='tile-header'><span class='tile-header-left'>"
+            . "<i class='cabin-tile-icon cabin-icon-$icon f32'></i><div class='section'><h3 class='tile-header-main'>$title</h3>"
+            . "<span class='cabin-tile-status' data-cabin-status>$line</span></div></span>"
+            . "<span class='tile-header-right'><span class='tile-header-right-controls'>$link"
+            . "<a href='/Settings/CabinSettings' title='Cabin tile settings'><i class='fa fa-fw fa-cog control'></i></a></span></span></span></td></tr>";
+    };
+    $cabinTileUrl = function (string $key) use ($cabinTileCfg): string {
+        $url = rtrim(trim((string) ($cabinTileCfg[$key] ?? '')), '/');
+        return preg_match('#^https?://#i', $url) ? $url : '';
+    };
+    $cabinTiles = '';
+    if ($cabinTileUrl('immich_url') !== '') {
+        $cabinTiles .= $cabinTileHead('cabin_immich', 'Immich', 'image', 'Loading…', $cabinTileUrl('immich_url'))
+            . "<tr><td><div class='cabin-tile' data-cabin-tile='immich'>"
+            . "<div class='cabin-stats'><div><b data-cabin='photos'>–</b><span>Photos</span></div><div><b data-cabin='videos'>–</b><span>Videos</span></div><div><b data-cabin='usage'>–</b><span>Library</span></div></div>"
+            . "</div></td></tr></tbody>";
+    }
+    if ($cabinTileUrl('duplicati_url') !== '') {
+        $cabinTiles .= $cabinTileHead('cabin_duplicati', 'Duplicati', 'archive', 'Loading…', preg_replace('#/(ngclient|ngax|index\.html)(/.*)?$#i', '', $cabinTileUrl('duplicati_url')) . '/ngclient/')
+            . "<tr><td><div class='cabin-tile' data-cabin-tile='duplicati'><div class='cabin-rows' data-cabin='backups'></div></div></td></tr></tbody>";
+    }
+    if ($cabinTileUrl('tunnel_url') !== '') {
+        $cabinTiles .= $cabinTileHead('cabin_tunnel', 'Cloudflare Tunnel', 'cloud', 'Loading…')
+            . "<tr><td><div class='cabin-tile' data-cabin-tile='tunnel'><div class='cabin-stats'><div><b data-cabin='connections'>–</b><span>Connections</span></div><div><b data-cabin='state'>–</b><span>Status</span></div></div></div></td></tr></tbody>";
+    }
+    if ($cabinTileUrl('nimbus_url') !== '') {
+        $cabinTiles .= $cabinTileHead('cabin_nimbus', 'Nimbus', 'cloud-up', 'Loading…', $cabinTileUrl('nimbus_url'))
+            . "<tr><td><div class='cabin-tile' data-cabin-tile='nimbus'><p class='cabin-note'>Storage and file counts arrive with the next Nimbus update.</p></div></td></tr></tbody>";
+    }
+    $cabinLinks = [];
+    foreach (preg_split('/\s*;;\s*/', trim((string) ($cabinTileCfg['links'] ?? ''))) as $cabinEntry) {
+        $cabinParts = array_map('trim', explode('|', $cabinEntry, 2));
+        if (count($cabinParts) === 2 && $cabinParts[0] !== '' && preg_match('#^https?://[^\s"\'<>]+$#i', $cabinParts[1])) $cabinLinks[] = $cabinParts;
+    }
+    if ($cabinLinks) {
+        $cabinTiles .= $cabinTileHead('cabin_links', 'Quick links', 'link', count($cabinLinks) . ' apps') . "<tr><td><div class='cabin-links'>";
+        foreach ($cabinLinks as [$cabinName, $cabinUrl]) {
+            $cabinTiles .= "<a href='" . htmlspecialchars($cabinUrl, ENT_QUOTES) . "' target='_blank' rel='noopener'><span>" . htmlspecialchars(mb_strtoupper(mb_substr($cabinName, 0, 1)), ENT_QUOTES) . "</span>" . htmlspecialchars($cabinName, ENT_QUOTES) . "</a>";
+        }
+        $cabinTiles .= "</div></td></tr></tbody>";
+    }
+    if ($cabinTiles !== '') {
+        $mytiles['Cabin']['column3'] = $cabinTiles;
+    }
+}
+?>
+CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/README.md <<'CABIN_PLUGIN_EOF'
 #### Cabin
 
@@ -1161,6 +1277,13 @@ login_color=""
 motion="subtle"
 sidebar_light=""
 sidebar_dark=""
+immich_url=""
+immich_key=""
+duplicati_url=""
+duplicati_password=""
+tunnel_url=""
+nimbus_url=""
+links=""
 CABIN_PLUGIN_EOF
 base64 -d > /usr/local/emhttp/plugins/Cabin/fonts/instrument-sans-400.woff2 <<'CABIN_PLUGIN_EOF'
 d09GMgABAAAAAEHcABAAAAAAlAAAAEF5AAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGoIQG4GIDByG
@@ -3870,6 +3993,154 @@ for ($attempt = 0; ; $attempt++) {
 if ($restored) error_log("Cabin: put back $restored dynamix.cfg settings lost while the theme changed");
 echo json_encode(['theme' => $theme, 'restored' => $restored]);
 CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/include/tiles.php <<'CABIN_PLUGIN_EOF'
+<?php
+// Cabin: data for the Dashboard tiles. The keys and passwords stay on the server (Cabin.cfg on
+// the flash drive); the page only ever gets the figures.
+//   GET ?tile=immich     {"ok", "photos", "videos", "usage", "version"} or {"ok": false, "error"}
+//   GET ?tile=duplicati  {"ok", "backups": [{"name", "last", "next", "status"}]} or {"ok": false, "error"}
+//   GET ?tile=tunnel     {"ok", "connections"} or {"ok": false, "error"}
+//   GET ?tile=nimbus     {"ok"} or {"ok": false, "error"}
+
+header('Content-Type: application/json');
+header('Cache-Control: no-store');
+
+$cfg = array_merge(
+    (array) @parse_ini_file('/usr/local/emhttp/plugins/Cabin/default.cfg'),
+    (array) @parse_ini_file('/boot/config/plugins/Cabin/Cabin.cfg')
+);
+
+/** Ends the request with a JSON answer. */
+function cabin_tile_answer(array $answer): void
+{
+    echo json_encode($answer);
+    exit;
+}
+
+/** A setting that must be an http(s) address, without a trailing slash, or ''. */
+function cabin_tile_url(array $cfg, string $key): string
+{
+    $url = rtrim(trim((string) ($cfg[$key] ?? '')), '/');
+    return preg_match('#^https?://[^\s"\'<>]+$#i', $url) ? $url : '';
+}
+
+/**
+ * One HTTP request: ['status' => code, 'body' => text, 'error' => ''] (status 0 when the
+ * address could not be reached). Self-signed certificates on the home network are accepted.
+ */
+function cabin_tile_request(string $url, string $method = 'GET', array $headers = [], ?string $body = null): array
+{
+    $curl = curl_init($url);
+    curl_setopt_array($curl, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 4,
+        CURLOPT_TIMEOUT => 8,
+        CURLOPT_CUSTOMREQUEST => $method,
+        CURLOPT_HTTPHEADER => $headers,
+        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_SSL_VERIFYHOST => 0,
+        CURLOPT_FOLLOWLOCATION => false,
+    ]);
+    if ($body !== null) curl_setopt($curl, CURLOPT_POSTFIELDS, $body);
+    $text = curl_exec($curl);
+    $result = [
+        'status' => (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE),
+        'body' => is_string($text) ? $text : '',
+        'error' => $text === false ? curl_error($curl) : '',
+    ];
+    curl_close($curl);
+    return $result;
+}
+
+/** The answer when a service could not be asked: not reachable, refused, or something else. */
+function cabin_tile_problem(array $response, string $service): array
+{
+    if ($response['status'] === 0) return ['ok' => false, 'error' => "$service could not be reached."];
+    if (in_array($response['status'], [401, 403], true)) return ['ok' => false, 'error' => "$service refused the key or password."];
+    return ['ok' => false, 'error' => "$service answered with HTTP {$response['status']}."];
+}
+
+$tile = (string) ($_GET['tile'] ?? '');
+
+if ($tile === 'immich') {
+    $url = cabin_tile_url($cfg, 'immich_url');
+    $key = trim((string) ($cfg['immich_key'] ?? ''));
+    if ($url === '' || $key === '') cabin_tile_answer(['ok' => false, 'setup' => true, 'error' => 'Add Immich\'s address and an API key in Cabin\'s settings.']);
+    $stats = cabin_tile_request("$url/api/server/statistics", 'GET', ['x-api-key: ' . $key, 'Accept: application/json']);
+    $data = json_decode($stats['body'], true);
+    if ($stats['status'] !== 200 || !is_array($data)) cabin_tile_answer(cabin_tile_problem($stats, 'Immich'));
+    $version = json_decode(cabin_tile_request("$url/api/server/version")['body'], true);
+    cabin_tile_answer([
+        'ok' => true,
+        'photos' => (int) ($data['photos'] ?? 0),
+        'videos' => (int) ($data['videos'] ?? 0),
+        'usage' => (float) ($data['usage'] ?? 0),
+        'version' => is_array($version) ? ($version['major'] ?? 0) . '.' . ($version['minor'] ?? 0) . '.' . ($version['patch'] ?? 0) : '',
+    ]);
+}
+
+if ($tile === 'duplicati') {
+    $url = cabin_tile_url($cfg, 'duplicati_url');
+    // The address of its web page works too ("http://host:8200/ngclient/").
+    $url = preg_replace('#/(ngclient|ngax|index\.html)(/.*)?$#i', '', $url);
+    if ($url === '') cabin_tile_answer(['ok' => false, 'setup' => true, 'error' => 'Add Duplicati\'s address in Cabin\'s settings.']);
+    $headers = ['Accept: application/json'];
+    $password = (string) ($cfg['duplicati_password'] ?? '');
+    if ($password !== '') {
+        $login = cabin_tile_request("$url/api/v1/auth/login", 'POST', ['Content-Type: application/json', 'Accept: application/json'], json_encode(['Password' => $password, 'RememberMe' => false]));
+        $token = json_decode($login['body'], true)['AccessToken'] ?? '';
+        if ($login['status'] !== 200 || $token === '') cabin_tile_answer(cabin_tile_problem($login, 'Duplicati'));
+        $headers[] = 'Authorization: Bearer ' . $token;
+    }
+    $list = cabin_tile_request("$url/api/v1/backups", 'GET', $headers);
+    $data = json_decode($list['body'], true);
+    if ($list['status'] !== 200 || !is_array($data)) cabin_tile_answer(cabin_tile_problem($list, 'Duplicati'));
+    // Duplicati writes its times as "20261205T080000Z".
+    $time = function ($value): int {
+        $value = (string) $value;
+        if (preg_match('/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/', $value, $m)) return gmmktime((int) $m[4], (int) $m[5], (int) $m[6], (int) $m[2], (int) $m[3], (int) $m[1]);
+        $parsed = strtotime($value);
+        return $parsed === false ? 0 : $parsed;
+    };
+    $backups = [];
+    foreach ($data as $entry) {
+        $backup = $entry['Backup'] ?? [];
+        $meta = $backup['Metadata'] ?? [];
+        $last = $time($meta['LastBackupFinished'] ?? ($meta['LastBackupDate'] ?? ''));
+        $error = $time($meta['LastErrorDate'] ?? '');
+        $backups[] = [
+            'name' => (string) ($backup['Name'] ?? 'Backup'),
+            'last' => $last,
+            'next' => $time($entry['Schedule']['Time'] ?? ''),
+            'status' => $error > 0 && $error >= $last ? 'error' : ($last > 0 ? 'ok' : 'never'),
+        ];
+    }
+    cabin_tile_answer(['ok' => true, 'backups' => $backups]);
+}
+
+if ($tile === 'tunnel') {
+    $url = cabin_tile_url($cfg, 'tunnel_url');
+    if ($url === '') cabin_tile_answer(['ok' => false, 'setup' => true, 'error' => 'Add the tunnel\'s metrics address in Cabin\'s settings.']);
+    $ready = cabin_tile_request("$url/ready");
+    $data = json_decode($ready['body'], true);
+    if ($ready['status'] === 0) cabin_tile_answer(cabin_tile_problem($ready, 'The tunnel'));
+    cabin_tile_answer([
+        'ok' => $ready['status'] === 200,
+        'connections' => (int) ($data['readyConnections'] ?? 0),
+        'error' => $ready['status'] === 200 ? '' : 'The tunnel has no connection to Cloudflare.',
+    ]);
+}
+
+if ($tile === 'nimbus') {
+    $url = cabin_tile_url($cfg, 'nimbus_url');
+    if ($url === '') cabin_tile_answer(['ok' => false, 'setup' => true, 'error' => 'Add Nimbus\'s address in Cabin\'s settings.']);
+    $page = cabin_tile_request($url . '/');
+    cabin_tile_answer($page['status'] >= 200 && $page['status'] < 400 ? ['ok' => true] : cabin_tile_problem($page, 'Nimbus'));
+}
+
+http_response_code(400);
+cabin_tile_answer(['ok' => false, 'error' => 'Unknown tile.']);
+CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/include/updated.php <<'CABIN_PLUGIN_EOF'
 <?php
 // After Cabin was updated: the version change for the "Cabin updated" dialog
@@ -4040,6 +4311,132 @@ if (cabin_installed_version() === $available) {
 exec('/usr/bin/logger -t cabin ' . escapeshellarg('automatic update: plugin install said: ' . trim(implode(' ', array_slice($output, -6)))));
 notify('Cabin update failed', "Version $available could not be installed automatically.", 'warning');
 finish('failed', "Installing $available failed: " . trim(implode(' ', array_slice($output, -3))), $installed);
+CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-tiles.js <<'CABIN_PLUGIN_EOF'
+/*
+ * Cabin's Dashboard tiles (CabinTiles.page): fills Immich, Duplicati, Cloudflare Tunnel and
+ * Nimbus from include/tiles.php every minute while the page is visible. The keys and passwords
+ * never reach the browser; only the figures do.
+ */
+(function () {
+  'use strict';
+
+  const ENDPOINT = '/plugins/Cabin/include/tiles.php?tile=';
+
+  /** Formats a byte count as "143 GB". */
+  function size(bytes) {
+    const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+    let value = Number(bytes) || 0;
+    let unit = 0;
+    while (value >= 1000 && unit < units.length - 1) { value /= 1000; unit++; }
+    return (value >= 100 || unit === 0 ? Math.round(value) : value.toFixed(1)) + ' ' + units[unit];
+  }
+
+  /** Formats a count as "12,480". */
+  function count(value) {
+    return (Number(value) || 0).toLocaleString();
+  }
+
+  /** "Today, 3:00 AM", "Yesterday, 2:10 AM" or "Mon 1 Dec, 3:00 AM", from seconds. */
+  function when(seconds) {
+    if (!seconds) return 'never';
+    const date = new Date(seconds * 1000);
+    const day = new Date(date); day.setHours(0, 0, 0, 0);
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const diff = Math.round((day - today) / 86400000);
+    const time = date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    if (diff === 0) return 'Today, ' + time;
+    if (diff === -1) return 'Yesterday, ' + time;
+    if (diff === 1) return 'Tomorrow, ' + time;
+    return date.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + time;
+  }
+
+  /** Sets a tile's status line under its title: a coloured dot and a word or a problem. */
+  function status(tile, tone, text) {
+    const body = tile.closest('tbody');
+    const line = body && body.querySelector('[data-cabin-status]');
+    if (!line) return;
+    line.textContent = '';
+    const dot = document.createElement('i');
+    dot.className = 'cabin-dot cabin-dot-' + tone;
+    line.append(dot, document.createTextNode(text));
+  }
+
+  /** Writes text into the tile's [data-cabin=name] element. */
+  function put(tile, name, text) {
+    const node = tile.querySelector('[data-cabin="' + name + '"]');
+    if (node) node.textContent = text;
+  }
+
+  const RENDER = {
+    immich: function (tile, data) {
+      put(tile, 'photos', count(data.photos));
+      put(tile, 'videos', count(data.videos));
+      put(tile, 'usage', size(data.usage));
+      status(tile, 'ok', 'Healthy' + (data.version ? ' · v' + data.version : ''));
+    },
+    duplicati: function (tile, data) {
+      const list = tile.querySelector('[data-cabin="backups"]');
+      list.textContent = '';
+      (data.backups || []).forEach(function (backup) {
+        const row = document.createElement('div');
+        row.className = 'cabin-row';
+        const dot = document.createElement('i');
+        dot.className = 'cabin-dot cabin-dot-' + (backup.status === 'error' ? 'bad' : backup.status === 'ok' ? 'ok' : 'idle');
+        const text = document.createElement('div');
+        const name = document.createElement('b');
+        name.textContent = backup.name;
+        const detail = document.createElement('span');
+        detail.textContent = (backup.status === 'error' ? 'Last run failed · ' : 'Last run ') + when(backup.last) + (backup.next ? ' · next ' + when(backup.next) : '');
+        text.append(name, detail);
+        row.append(dot, text);
+        list.append(row);
+      });
+      const failed = (data.backups || []).some(function (backup) { return backup.status === 'error'; });
+      status(tile, failed ? 'bad' : 'ok', !data.backups || !data.backups.length ? 'No backups yet' : failed ? 'A backup failed' : 'All backups OK');
+    },
+    tunnel: function (tile, data) {
+      put(tile, 'connections', String(data.connections || 0));
+      put(tile, 'state', data.ok ? 'Connected' : 'Down');
+      status(tile, data.ok ? 'ok' : 'bad', data.ok ? 'Connected to Cloudflare' : (data.error || 'Not connected'));
+    },
+    nimbus: function (tile) {
+      status(tile, 'ok', 'Running');
+    },
+  };
+
+  /** Asks the server for one tile's figures and draws them, or the problem. */
+  function refresh(tile) {
+    const name = tile.dataset.cabinTile;
+    fetch(ENDPOINT + encodeURIComponent(name), { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (response) { return response.json(); })
+      .then(function (data) {
+        if (data && (data.ok || name === 'tunnel' && 'connections' in data)) {
+          RENDER[name](tile, data);
+          return;
+        }
+        status(tile, data && data.setup ? 'idle' : 'bad', (data && data.error) || 'No answer');
+      })
+      .catch(function () { status(tile, 'bad', 'No answer from the server'); });
+  }
+
+  function start() {
+    const tiles = Array.from(document.querySelectorAll('[data-cabin-tile]')).filter(function (tile) { return RENDER[tile.dataset.cabinTile]; });
+    if (!tiles.length) return;
+    let timer = 0;
+    const run = function () {
+      clearInterval(timer);
+      if (document.hidden) return;
+      tiles.forEach(refresh);
+      timer = setInterval(function () { tiles.forEach(refresh); }, 60000);
+    };
+    document.addEventListener('visibilitychange', run);
+    run();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin.js <<'CABIN_PLUGIN_EOF'
 /*
@@ -9944,6 +10341,11 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-icons.css <<'CABIN_PLUGIN_EOF
     --cabin-i-heart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z'/%3E%3Cpath d='M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27'/%3E%3C/svg%3E");
     --cabin-i-database: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cellipse cx='12' cy='5' rx='9' ry='3'/%3E%3Cpath d='M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0'/%3E%3C/svg%3E");
     --cabin-i-disc: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3C/svg%3E");
+    --cabin-i-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3Ccircle cx='9' cy='9' r='2'/%3E%3Cpath d='m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21'/%3E%3C/svg%3E");
+    --cabin-i-archive: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='20' height='5' x='2' y='3' rx='1'/%3E%3Cpath d='M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4'/%3E%3C/svg%3E");
+    --cabin-i-cloud: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z'/%3E%3C/svg%3E");
+    --cabin-i-cloud-up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z'/%3E%3Cpath d='M12 13v6M9.5 15.5 12 13l2.5 2.5'/%3E%3C/svg%3E");
+    --cabin-i-link: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/%3E%3C/svg%3E");
 }
 
 /* Main menu: every tab gets a line icon; tabs other plugins add get a small dot. */
@@ -9987,7 +10389,12 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-icons.css <<'CABIN_PLUGIN_EOF
 :root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-health::before,
 :root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-disks::before,
 :root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-disk::before,
-:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-disc::before {
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-disc::before,
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.cabin-icon-image::before,
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.cabin-icon-archive::before,
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.cabin-icon-cloud::before,
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.cabin-icon-cloud-up::before,
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.cabin-icon-link::before {
     display: block;
     width: 2.2rem;
     height: 2.2rem;
@@ -10012,6 +10419,11 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-icons.css <<'CABIN_PLUGIN_EOF
 :root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-disks { --cabin-tile-icon: var(--cabin-i-database); }
 :root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-disk { --cabin-tile-icon: var(--cabin-i-drive); }
 :root:is(.Theme--black, .Theme--white) table.dashboard i.f32.icon-disc { --cabin-tile-icon: var(--cabin-i-disc); }
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.cabin-icon-image { --cabin-tile-icon: var(--cabin-i-image); }
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.cabin-icon-archive { --cabin-tile-icon: var(--cabin-i-archive); }
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.cabin-icon-cloud { --cabin-tile-icon: var(--cabin-i-cloud); }
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.cabin-icon-cloud-up { --cabin-tile-icon: var(--cabin-i-cloud-up); }
+:root:is(.Theme--black, .Theme--white) table.dashboard i.f32.cabin-icon-link { --cabin-tile-icon: var(--cabin-i-link); }
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EOF'
 /*
@@ -10465,6 +10877,140 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
 
     & table.dashboard .cabin-usage.cabin-danger > span {
         background: var(--tp-danger);
+    }
+}
+
+/* ==========================================================================
+   Cabin Dashboard tiles (CabinTiles.page, scripts/cabin-tiles.js)
+   ========================================================================== */
+:root:is(.Theme--black, .Theme--white) {
+    & table.dashboard .cabin-tile-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.7rem;
+        color: var(--tp-muted);
+    }
+
+    & table.dashboard .cabin-dot {
+        display: inline-block;
+        flex: none;
+        width: 0.8rem;
+        height: 0.8rem;
+        border-radius: 50%;
+        background: var(--tp-muted);
+    }
+
+    & table.dashboard .cabin-dot-ok {
+        background: var(--tp-success-text);
+    }
+
+    & table.dashboard .cabin-dot-bad {
+        background: var(--tp-danger);
+    }
+
+    & table.dashboard .cabin-tile {
+        padding: 0.4rem 0 0.6rem;
+    }
+
+    & table.dashboard .cabin-stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+        gap: 1rem;
+    }
+
+    & table.dashboard .cabin-stats > div {
+        display: flex;
+        flex-direction: column;
+        gap: 0.3rem;
+        padding: 1.2rem 1.4rem;
+        border-radius: 12px;
+        background: var(--tp-subtle);
+    }
+
+    & table.dashboard .cabin-stats b {
+        color: var(--tp-text);
+        font: 600 2rem/1.1 var(--tp-font-heading);
+        letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums;
+    }
+
+    & table.dashboard .cabin-stats span {
+        color: var(--tp-muted);
+        font-size: 1.2rem;
+    }
+
+    & table.dashboard .cabin-rows {
+        display: flex;
+        flex-direction: column;
+        gap: 0.8rem;
+    }
+
+    & table.dashboard .cabin-row {
+        display: flex;
+        align-items: center;
+        gap: 1.2rem;
+        padding: 1.1rem 1.4rem;
+        border-radius: 12px;
+        background: var(--tp-subtle);
+    }
+
+    & table.dashboard .cabin-row > div {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    & table.dashboard .cabin-row b {
+        color: var(--tp-text);
+        font-weight: 600;
+    }
+
+    & table.dashboard .cabin-row span {
+        color: var(--tp-muted);
+        font-size: 1.2rem;
+    }
+
+    & table.dashboard .cabin-note {
+        margin: 0;
+        color: var(--tp-muted);
+        font-size: 1.25rem;
+    }
+
+    & table.dashboard .cabin-links {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+        gap: 0.8rem;
+    }
+
+    & table.dashboard .cabin-links a {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.6rem;
+        padding: 1.2rem 0.6rem;
+        border-radius: 12px;
+        color: var(--tp-text);
+        font-size: 1.2rem;
+        font-weight: 500;
+        text-align: center;
+        text-decoration: none;
+        background: var(--tp-subtle);
+        transition: background 0.2s;
+    }
+
+    & table.dashboard .cabin-links a:hover {
+        background: color-mix(in srgb, var(--tp-text) 8%, var(--tp-subtle));
+    }
+
+    & table.dashboard .cabin-links a > span {
+        display: grid;
+        place-items: center;
+        width: 3.4rem;
+        height: 3.4rem;
+        border: 1px solid var(--tp-border);
+        border-radius: 10px;
+        font: 700 1.4rem/1 var(--tp-font-heading);
+        background: var(--tp-elevated);
     }
 }
 CABIN_PLUGIN_EOF
@@ -23488,7 +24034,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.05.1630 is installed."
+echo "Cabin 2026.12.05.1730 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
