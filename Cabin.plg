@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.05.2110"
+        version="2026.12.05.2130"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.05.2110
+###2026.12.05.2130
+- Terminal colours (Settings → Cabin → Terminal): Cabin Dark, Cabin Light, Catppuccin Mocha, Dracula, Nord, Tokyo Night, Solarized Dark, One Dark, or your own background, text and cursor colours.
 - Dashboard layout settings (Settings → Cabin → Dashboard layout): columns (automatic, 2 or 3) and spacing (compact, comfortable, roomy).
 - Docker page settings (Settings → Cabin → Docker page): which list it opens with (compact or all columns), container icon size (small, medium, large) and row spacing (comfortable, dense). Icons and spacing apply to FolderView3's folders too.
 - Page tabs are an iOS segmented control: the selected tab sits on a raised thumb that slides when you switch.
@@ -73,10 +74,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.2110" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.2130" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.2110" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.2130" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -420,7 +421,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(($cabin['docker_view'] ?? 'compact') === 'full' ? 'full' : 'compact') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.05.2110', -4) === '-dev'): ?>
+<?php if (substr('2026.12.05.2130', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -442,7 +443,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.05.2110: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.05.2130: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -912,6 +913,29 @@ _(Row spacing)_:
   </select>
 
 > Icons and spacing apply to Cabin's list and to FolderView3's folders alike.
+
+<div class="title"><span class="left"><i class="fa fa-terminal title"></i>_(Terminal)_</span></div>
+
+_(Colour scheme)_:
+: <select name="term_theme" id="cabin-term" onchange="cabinRows()">
+  <?php foreach (['unraid' => _('Unraid default'), 'cabin-dark' => 'Cabin Dark', 'cabin-light' => 'Cabin Light', 'catppuccin' => 'Catppuccin Mocha', 'dracula' => 'Dracula', 'nord' => 'Nord', 'tokyo' => 'Tokyo Night', 'solarized' => 'Solarized Dark', 'onedark' => 'One Dark', 'custom' => _('Custom colours')] as $cabinKey => $cabinLabel): ?><?=mk_option($cabin['term_theme'] ?? 'unraid', $cabinKey, $cabinLabel)?><?php endforeach; ?>
+  </select>
+
+<div class="cabin-row" data-for="cabin-term" data-when="custom" markdown="1">
+_(Background)_:
+: <input type="color" name="term_bg" value="<?= htmlspecialchars(preg_match('/^#[0-9a-f]{6}$/i', $cabin['term_bg'] ?? '') ? $cabin['term_bg'] : '#111214') ?>">
+
+_(Text)_:
+: <input type="color" name="term_fg" value="<?= htmlspecialchars(preg_match('/^#[0-9a-f]{6}$/i', $cabin['term_fg'] ?? '') ? $cabin['term_fg'] : '#e6e6e9') ?>">
+
+_(Cursor)_:
+: <input type="color" name="term_cursor" value="<?= htmlspecialchars(preg_match('/^#[0-9a-f]{6}$/i', $cabin['term_cursor'] ?? '') ? $cabin['term_cursor'] : '#f2f2f4') ?>">
+</div>
+
+> The colours of Unraid's web terminal (the >_ button). A new scheme applies the next time a
+> terminal opens while no other terminal window is open.
+
+<script>document.addEventListener('DOMContentLoaded', function () { cabinRows(); });</script>
 
 <div class="title"><span class="left"><i class="fa fa-font title"></i>_(Fonts and layout)_</span></div>
 
@@ -1388,6 +1412,10 @@ docker_icon="medium"
 docker_density="comfortable"
 dash_columns="auto"
 dash_density="comfortable"
+term_theme="unraid"
+term_bg=""
+term_fg=""
+term_cursor=""
 CABIN_PLUGIN_EOF
 base64 -d > /usr/local/emhttp/plugins/Cabin/fonts/instrument-sans-400.woff2 <<'CABIN_PLUGIN_EOF'
 d09GMgABAAAAAEHcABAAAAAAlAAAAEF5AAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGoIQG4GIDByG
@@ -10346,6 +10374,42 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/stats.js <<'CABIN_PLUGIN_EOF'
   window.addEventListener('resize', function () { hosts.forEach(function (host, index) { drawChart(host, CHARTS[index]); }); });
   setRange(range);
 })();
+CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/scripts/ttyd-theme.sh <<'CABIN_PLUGIN_EOF'
+#!/bin/bash
+# Cabin: the web terminal's colours. /etc/default/ttyd sources this file (one line Cabin adds at
+# install), so Unraid's ttyd starts with the scheme picked in Settings -> Cabin -> Terminal.
+# ttyd reads it when it (re)starts: Unraid restarts it when a terminal opens and none is open.
+cabin_cfg=/boot/config/plugins/Cabin/Cabin.cfg
+cabin_get() { sed -n "s/^$1=\"\(.*\)\"\$/\1/p" "$cabin_cfg" 2>/dev/null | head -1; }
+cabin_hex() { [[ $1 =~ ^#[0-9a-fA-F]{6}$ ]] && echo "$1"; }
+
+# Palettes: background foreground cursor selection, then the 16 ANSI colours.
+case "$(cabin_get term_theme)" in
+  cabin-dark)  p='#111214 #e6e6e9 #f2f2f4 #34363d #1b1c20 #ff6b6b #4fd18b #f5c451 #6aa8ff #c38bff #5fd4e6 #d6d7db #4a4c55 #ff8a8a #74e0a6 #ffd57a #8dbcff #d4a8ff #86e2ef #ffffff' ;;
+  cabin-light) p='#ffffff #15171c #111111 #dfe1e6 #15171c #d1242f #1a7f37 #9a6700 #0969da #8250df #1b7c83 #6e7781 #57606a #e5534b #2da44e #bf8700 #218bff #a475f9 #3192aa #8c959f' ;;
+  catppuccin)  p='#1e1e2e #cdd6f4 #f5e0dc #45475a #45475a #f38ba8 #a6e3a1 #f9e2af #89b4fa #f5c2e7 #94e2d5 #bac2de #585b70 #f38ba8 #a6e3a1 #f9e2af #89b4fa #f5c2e7 #94e2d5 #a6adc8' ;;
+  dracula)     p='#282a36 #f8f8f2 #f8f8f2 #44475a #21222c #ff5555 #50fa7b #f1fa8c #bd93f9 #ff79c6 #8be9fd #f8f8f2 #6272a4 #ff6e6e #69ff94 #ffffa5 #d6acff #ff92df #a4ffff #ffffff' ;;
+  nord)        p='#2e3440 #d8dee9 #d8dee9 #434c5e #3b4252 #bf616a #a3be8c #ebcb8b #81a1c1 #b48ead #88c0d0 #e5e9f0 #4c566a #bf616a #a3be8c #ebcb8b #81a1c1 #b48ead #8fbcbb #eceff4' ;;
+  tokyo)       p='#1a1b26 #c0caf5 #c0caf5 #33467c #15161e #f7768e #9ece6a #e0af68 #7aa2f7 #bb9af7 #7dcfff #a9b1d6 #414868 #f7768e #9ece6a #e0af68 #7aa2f7 #bb9af7 #7dcfff #c0caf5' ;;
+  solarized)   p='#002b36 #839496 #93a1a1 #073642 #073642 #dc322f #859900 #b58900 #268bd2 #d33682 #2aa198 #eee8d5 #586e75 #cb4b16 #586e75 #657b83 #839496 #6c71c4 #93a1a1 #fdf6e3' ;;
+  onedark)     p='#282c34 #abb2bf #528bff #3e4451 #282c34 #e06c75 #98c379 #e5c07b #61afef #c678dd #56b6c2 #abb2bf #5c6370 #e06c75 #98c379 #e5c07b #61afef #c678dd #56b6c2 #ffffff' ;;
+  custom)
+    bg=$(cabin_hex "$(cabin_get term_bg)"); fg=$(cabin_hex "$(cabin_get term_fg)"); cu=$(cabin_hex "$(cabin_get term_cursor)")
+    p="${bg:-#111214} ${fg:-#e6e6e9} ${cu:-${fg:-#f2f2f4}} #34363d #1b1c20 #ff6b6b #4fd18b #f5c451 #6aa8ff #c38bff #5fd4e6 #d6d7db #4a4c55 #ff8a8a #74e0a6 #ffd57a #8dbcff #d4a8ff #86e2ef #ffffff" ;;
+  *) p='' ;;
+esac
+
+if [ -n "$p" ]; then
+  read -r -a c <<< "$p"
+  keys=(background foreground cursor selectionBackground black red green yellow blue magenta cyan white brightBlack brightRed brightGreen brightYellow brightBlue brightMagenta brightCyan brightWhite)
+  json=''
+  for i in "${!keys[@]}"; do json+="\"${keys[$i]}\":\"${c[$i]}\","; done
+  # No spaces: TTYD_OPTS is split on spaces when ttyd starts.
+  TTYD_OPTS="$TTYD_OPTS -t theme={${json%,}}"
+fi
+unset cabin_cfg p c keys json bg fg cu i
+unset -f cabin_get cabin_hex
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/scripts/updated.js <<'CABIN_PLUGIN_EOF'
 // "Cabin updated": shown once on the first page opened after the plugin's version changed
@@ -24714,6 +24778,9 @@ for page in /usr/local/emhttp/plugins/dynamix/include/.login.php /usr/local/emht
   grep -q '</head>' "$page" || continue
   sed -i '0,/<\/head>/s##<?php @include "/usr/local/emhttp/plugins/Cabin/include/login-head.php"; ?>\n</head>#' "$page"
 done
+if [ -f /etc/default/ttyd ] && ! grep -q 'Cabin/scripts/ttyd-theme.sh' /etc/default/ttyd; then
+  echo '[ -r /usr/local/emhttp/plugins/Cabin/scripts/ttyd-theme.sh ] && . /usr/local/emhttp/plugins/Cabin/scripts/ttyd-theme.sh # Cabin' >> /etc/default/ttyd
+fi
 find /usr/local/emhttp/plugins/Cabin -type d -exec chmod 755 {} +
 find /usr/local/emhttp/plugins/Cabin -type f -exec chmod 644 {} +
 chmod 755 /usr/local/emhttp/plugins/Cabin/scripts/collect.php /usr/local/emhttp/plugins/Cabin/scripts/autoupdate.php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
@@ -24725,7 +24792,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.05.2110 is installed."
+echo "Cabin 2026.12.05.2130 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
@@ -24740,6 +24807,7 @@ rm -rf /usr/local/emhttp/plugins/Cabin
 for page in /usr/local/emhttp/plugins/dynamix/include/.login.php /usr/local/emhttp/plugins/dynamix/include/.set-password.php; do
   [ -f "$page" ] && sed -i '\#Cabin/include/login-head.php#d' "$page"
 done
+[ -f /etc/default/ttyd ] && sed -i '\#Cabin/scripts/ttyd-theme.sh#d' /etc/default/ttyd
 rm -rf /boot/config/plugins/Cabin
 rm -rf /var/lib/cabin
 /usr/local/sbin/update_cron
