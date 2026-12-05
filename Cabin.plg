@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.05.2130"
+        version="2026.12.05.2150"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.05.2130
+###2026.12.05.2150
+- Log highlighting in Tools → System Log and the disk logs: times, hosts, processes, IP addresses, paths, sizes and words like failed or started in their own colours, plus a Find in log box that marks every match (Enter steps through them). On by default; Settings → Cabin → Log highlighting.
 - Terminal colours (Settings → Cabin → Terminal): Cabin Dark, Cabin Light, Catppuccin Mocha, Dracula, Nord, Tokyo Night, Solarized Dark, One Dark, or your own background, text and cursor colours.
 - Dashboard layout settings (Settings → Cabin → Dashboard layout): columns (automatic, 2 or 3) and spacing (compact, comfortable, roomy).
 - Docker page settings (Settings → Cabin → Docker page): which list it opens with (compact or all columns), container icon size (small, medium, large) and row spacing (comfortable, dense). Icons and spacing apply to FolderView3's folders too.
@@ -74,10 +75,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.2130" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.2150" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.2130" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.2150" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -130,6 +131,9 @@ if (isset($themeHelper) && method_exists($themeHelper, 'isTopNavTheme') && !$the
 <link type="text/css" rel="stylesheet" href="<?php autov('/plugins/Cabin/styles/cabin-icons.css') ?>">
 <link type="text/css" rel="stylesheet" href="<?php autov('/plugins/Cabin/styles/cabin-layout.css') ?>">
 <script defer src="<?php autov('/plugins/Cabin/scripts/cabin.js') ?>"></script>
+<?php if (($cabin['log_highlight'] ?? 'yes') === 'yes' && preg_match('#(Syslog|/Log|Device)#i', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH))): ?>
+<script defer src="<?php autov('/plugins/Cabin/scripts/cabin-log.js') ?>"></script>
+<?php endif; ?>
 <?php if (rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/') === '/Dashboard'): ?>
 <script defer src="<?php autov('/plugins/Cabin/scripts/cabin-tiles.js') ?>"></script>
 <?php endif; ?>
@@ -421,7 +425,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(($cabin['docker_view'] ?? 'compact') === 'full' ? 'full' : 'compact') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.05.2130', -4) === '-dev'): ?>
+<?php if (substr('2026.12.05.2150', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -443,7 +447,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.05.2130: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.05.2150: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -937,6 +941,16 @@ _(Cursor)_:
 
 <script>document.addEventListener('DOMContentLoaded', function () { cabinRows(); });</script>
 
+_(Log highlighting)_:
+: <select name="log_highlight">
+  <?=mk_option($cabin['log_highlight'] ?? 'yes', "yes", _("On"))?>
+  <?=mk_option($cabin['log_highlight'] ?? 'yes', "no", _("Off"))?>
+  </select>
+
+> In Tools → System Log and the disk logs: times, hosts, processes, IP addresses, paths, sizes and
+> words like *failed* or *started* get their own colours, and a **Find in log** box marks every
+> match (Enter steps to the next one).
+
 <div class="title"><span class="left"><i class="fa fa-font title"></i>_(Fonts and layout)_</span></div>
 
 _(Fonts)_:
@@ -1416,6 +1430,7 @@ term_theme="unraid"
 term_bg=""
 term_fg=""
 term_cursor=""
+log_highlight="yes"
 CABIN_PLUGIN_EOF
 base64 -d > /usr/local/emhttp/plugins/Cabin/fonts/instrument-sans-400.woff2 <<'CABIN_PLUGIN_EOF'
 d09GMgABAAAAAEHcABAAAAAAlAAAAEF5AAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGoIQG4GIDByG
@@ -4459,6 +4474,169 @@ if (cabin_installed_version() === $available) {
 exec('/usr/bin/logger -t cabin ' . escapeshellarg('automatic update: plugin install said: ' . trim(implode(' ', array_slice($output, -6)))));
 notify('Cabin update failed', "Version $available could not be installed automatically.", 'warning');
 finish('failed', "Installing $available failed: " . trim(implode(' ', array_slice($output, -3))), $installed);
+CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-log.js <<'CABIN_PLUGIN_EOF'
+/*
+ * Cabin: highlighting inside the lines of Unraid's log viewer (Tools → System Log and the disk
+ * logs). Unraid already marks whole lines (error, warning, system, array, login); this adds the
+ * parts of each line: time, host, process, IP addresses, paths, sizes and alarm words. A Find box
+ * beside Unraid's controls marks every match and steps through them with Enter.
+ */
+(function () {
+  'use strict';
+
+  const ESCAPE = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+  const escape = function (text) { return text.replace(/[&<>"]/g, function (c) { return ESCAPE[c]; }); };
+
+  // One pass over the rest of a line: the first pattern that matches at a spot wins.
+  const TOKENS = new RegExp([
+    '(\\b(?:\\d{1,3}\\.){3}\\d{1,3}(?::\\d+)?\\b|\\b[0-9a-f]{1,4}(?::[0-9a-f]{0,4}){3,7}\\b)',                 // 1 IP
+    '((?:^|(?<=[\\s=(\'"]))/(?:[\\w.@%+-]+/)*[\\w.@%+-]*)',                                                  // 2 path
+    '(\\b(?:error|errors|fail|failed|failure|fatal|panic|critical|denied|refused|timeout|timed out|corrupt\\w*)\\b)', // 3 bad
+    '(\\b(?:warn|warning|deprecated|retry|retrying|reset|resetting|unable)\\b)',                               // 4 warn
+    '(\\b(?:ok|success|successful|successfully|started|starting|ready|connected|enabled|up)\\b)',             // 5 good
+    '(\\b\\d+(?:\\.\\d+)?\\s?(?:[KMGTP]i?B|[kMG]Hz|ms|s|%)(?![\\w]))',                                          // 6 size
+    '("[^"\\n]{1,200}"|\'[^\'\\n]{1,200}\')',                                                                  // 7 string
+  ].join('|'), 'gi');
+  const CLASSES = [null, 'ip', 'path', 'bad', 'warn', 'good', 'num', 'str'];
+
+  /** The rest of a line with its parts wrapped. */
+  function tokens(text) {
+    let html = '';
+    let last = 0;
+    TOKENS.lastIndex = 0;
+    let match;
+    while ((match = TOKENS.exec(text))) {
+      if (!match[0]) { TOKENS.lastIndex++; continue; }
+      const group = match.findIndex(function (value, index) { return index > 0 && value !== undefined; });
+      html += escape(text.slice(last, match.index)) + '<span class="cabin-lt-' + CLASSES[group] + '">' + escape(match[0]) + '</span>';
+      last = match.index + match[0].length;
+    }
+    return html + escape(text.slice(last));
+  }
+
+  // "Dec  5 13:44:02 JonesTech kernel: ..." / "2026-12-05T13:44:02.123-05:00 JonesTech sshd[123]: ..."
+  const HEAD = /^((?:[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2})|(?:\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?))(\s+)(\S+)(\s+)([^\s:[]+)(\[\d+\])?(:)/;
+
+  /** A whole line: time, host and process first, then the rest. */
+  function line(text) {
+    const head = HEAD.exec(text);
+    if (!head) return tokens(text);
+    return '<span class="cabin-lt-time">' + escape(head[1]) + '</span>' + head[2]
+      + '<span class="cabin-lt-host">' + escape(head[3]) + '</span>' + head[4]
+      + '<span class="cabin-lt-proc">' + escape(head[5]) + '</span>'
+      + (head[6] ? '<span class="cabin-lt-pid">' + escape(head[6]) + '</span>' : '')
+      + head[7] + tokens(text.slice(head[0].length));
+  }
+
+  /** Highlights the log's lines in chunks, newest (bottom) first so the visible part is quick. */
+  function paint(log) {
+    const lines = Array.from(log.children).filter(function (node) { return node.tagName === 'SPAN' && !node.dataset.cabin; });
+    let index = lines.length;
+    const step = function () {
+      const stop = Math.max(0, index - 400);
+      for (; index > stop; ) {
+        const node = lines[--index];
+        if (!node.isConnected) continue;
+        node.dataset.cabin = '1';
+        node.innerHTML = line(node.textContent);
+      }
+      if (index > 0) requestAnimationFrame(step);
+      else find.run(false);
+    };
+    step();
+  }
+
+  /** The Find box: marks matches inside the log and jumps between them. */
+  const find = {
+    input: null,
+    count: null,
+    marks: [],
+    at: -1,
+    log: null,
+    clear: function () {
+      this.marks.forEach(function (mark) {
+        const parent = mark.parentNode;
+        if (!parent) return;
+        parent.replaceChild(document.createTextNode(mark.textContent), mark);
+        parent.normalize();
+      });
+      this.marks = [];
+      this.at = -1;
+    },
+    run: function (jump) {
+      if (!this.input || !this.log) return;
+      this.clear();
+      const query = this.input.value.trim();
+      if (query.length < 2) { this.count.textContent = ''; return; }
+      const needle = query.toLowerCase();
+      const walker = document.createTreeWalker(this.log, NodeFilter.SHOW_TEXT);
+      const hits = [];
+      let node;
+      while ((node = walker.nextNode())) {
+        const lower = node.nodeValue.toLowerCase();
+        let from = 0;
+        let at;
+        while ((at = lower.indexOf(needle, from)) !== -1) { hits.push([node, at]); from = at + needle.length; }
+        if (hits.length > 2000) break;
+      }
+      // Wrap from the end so earlier offsets in the same text node stay valid.
+      for (let i = hits.length - 1; i >= 0; i--) {
+        const [text, at] = hits[i];
+        const range = document.createRange();
+        range.setStart(text, at);
+        range.setEnd(text, at + needle.length);
+        const mark = document.createElement('mark');
+        mark.className = 'cabin-find';
+        range.surroundContents(mark);
+        this.marks.unshift(mark);
+      }
+      this.count.textContent = hits.length ? hits.length + (hits.length > 2000 ? '+' : '') + ' found' : 'No match';
+      if (jump && this.marks.length) this.go(this.marks.length - 1);
+    },
+    go: function (index) {
+      if (!this.marks.length) return;
+      if (this.marks[this.at]) this.marks[this.at].classList.remove('cabin-find-on');
+      this.at = (index + this.marks.length) % this.marks.length;
+      const mark = this.marks[this.at];
+      mark.classList.add('cabin-find-on');
+      mark.scrollIntoView({ block: 'center' });
+      this.count.textContent = (this.at + 1) + ' of ' + this.marks.length;
+    },
+  };
+
+  function start() {
+    const log = document.querySelector('pre.up');
+    if (!log) return;
+    find.log = log;
+
+    const controls = document.querySelector('.syslog-controls > div');
+    if (controls && !document.querySelector('.cabin-find-box')) {
+      const box = document.createElement('label');
+      box.className = 'cabin-find-box';
+      box.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
+        + '<input type="search" placeholder="Find in log" aria-label="Find in log"><span class="cabin-find-count"></span>';
+      find.input = box.querySelector('input');
+      find.count = box.querySelector('.cabin-find-count');
+      let timer = 0;
+      find.input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { find.run(true); }, 250); });
+      find.input.addEventListener('keydown', function (event) {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        event.stopPropagation();
+        find.go(find.at + (event.shiftKey ? 1 : -1));
+      });
+      controls.append(box);
+    }
+
+    // Unraid replaces the whole log on each load (log size, log file, refresh).
+    if (log.children.length) paint(log);
+    new MutationObserver(function () { paint(log); }).observe(log, { childList: true });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-tiles.js <<'CABIN_PLUGIN_EOF'
 /*
@@ -11766,6 +11944,102 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
     & table.dashboard > tbody > tr > td {
         padding-top: 1rem;
         padding-bottom: 1rem;
+    }
+}
+
+/* ==========================================================================
+   Log highlighting (scripts/cabin-log.js): parts of each line, and Find in log
+   ========================================================================== */
+:root:is(.Theme--black, .Theme--white) {
+    --cabin-lt-time: color-mix(in srgb, var(--tp-text) 45%, transparent);
+    --cabin-lt-host: color-mix(in srgb, var(--tp-text) 60%, transparent);
+    --cabin-lt-proc: #2f7fd8;
+    --cabin-lt-ip: #8250df;
+    --cabin-lt-path: #1b7c83;
+    --cabin-lt-num: #9a6700;
+    --cabin-lt-str: #1a7f37;
+    --cabin-lt-bad: #d1242f;
+    --cabin-lt-warn: #bc4c00;
+    --cabin-lt-good: #1a7f37;
+
+    &.Theme--black {
+        --cabin-lt-proc: #6aa8ff;
+        --cabin-lt-ip: #c38bff;
+        --cabin-lt-path: #5fd4e6;
+        --cabin-lt-num: #f5c451;
+        --cabin-lt-str: #8fd99f;
+        --cabin-lt-bad: #ff6b6b;
+        --cabin-lt-warn: #ffa657;
+        --cabin-lt-good: #4fd18b;
+    }
+
+    & pre.up:where(:has(.cabin-lt-time)) { color: var(--tp-text); }
+    & pre.up .cabin-lt-time { color: var(--cabin-lt-time); }
+    & pre.up .cabin-lt-host { color: var(--cabin-lt-host); }
+    & pre.up .cabin-lt-proc { color: var(--cabin-lt-proc); font-weight: 600; }
+    & pre.up .cabin-lt-pid { color: var(--cabin-lt-time); }
+    & pre.up .cabin-lt-ip { color: var(--cabin-lt-ip); }
+    & pre.up .cabin-lt-path { color: var(--cabin-lt-path); }
+    & pre.up .cabin-lt-num { color: var(--cabin-lt-num); }
+    & pre.up .cabin-lt-str { color: var(--cabin-lt-str); }
+    & pre.up .cabin-lt-bad { color: var(--cabin-lt-bad); font-weight: 600; }
+    & pre.up .cabin-lt-warn { color: var(--cabin-lt-warn); font-weight: 600; }
+    & pre.up .cabin-lt-good { color: var(--cabin-lt-good); }
+
+    & pre.up mark.cabin-find {
+        border-radius: 3px;
+        color: inherit;
+        background: color-mix(in srgb, #f5c451 45%, transparent);
+    }
+
+    & pre.up mark.cabin-find-on {
+        color: #111111;
+        background: #f5c451;
+        box-shadow: 0 0 0 2px #f5c451;
+    }
+
+    & .cabin-find-box {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.6rem;
+        height: 3.4rem;
+        padding: 0 1rem;
+        border: 1px solid var(--tp-border);
+        border-radius: 10px;
+        background: var(--tp-elevated);
+    }
+
+    & .cabin-find-box:focus-within {
+        border-color: var(--tp-input-border, var(--tp-primary));
+    }
+
+    & .cabin-find-box svg {
+        flex: none;
+        width: 1.6rem;
+        height: 1.6rem;
+        fill: none;
+        stroke: var(--tp-muted);
+        stroke-width: 2;
+        stroke-linecap: round;
+    }
+
+    & .cabin-find-box input {
+        width: 18rem;
+        min-width: 0;
+        height: auto;
+        margin: 0;
+        padding: 0;
+        border: 0 !important;
+        color: var(--tp-text);
+        background: none !important;
+        box-shadow: none !important;
+        outline: none;
+    }
+
+    & .cabin-find-count {
+        color: var(--tp-muted);
+        font-size: 1.2rem;
+        white-space: nowrap;
     }
 }
 CABIN_PLUGIN_EOF
@@ -24792,7 +25066,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.05.2130 is installed."
+echo "Cabin 2026.12.05.2150 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
