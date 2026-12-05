@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.06.0000"
+        version="2026.12.06.0010"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,9 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.06.0000
+###2026.12.06.0010
+- Apps: the app panel's content starts below the CLOSE bar, so the icon is no longer cut off.
+- The "Cabin updated" window now lists what's new in each version (Cabin ships its own notes), with an All changes link.
 - Apps, Mac App Store view: short shelves now spread across all three columns; the Info panel's icon is no longer cut off under the CLOSE bar, and is a rounded App Store icon with a blue Install button.
 - Apps, Mac App Store view: sections are sideways-scrolling shelves three rows deep with arrows beside See All; Spotlight is one carousel of large banners, each with its app's icon blurred behind it; installed apps say Open; the search bar has a frosted backing when pinned.
 - Apps page in a Mac App Store style (new default): a sidebar with an icon for each category, Spotlight apps as large coloured banners, and every other app as a compact row with a Get button (Update when there is one, Open when installed). Click an app for its details. Settings → Cabin → Apps page switches back to cards.
@@ -84,10 +86,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.06.0000" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.06.0010" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.06.0000" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.06.0010" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -444,7 +446,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(($cabin['docker_view'] ?? 'compact') === 'full' ? 'full' : 'compact') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.06.0000', -4) === '-dev'): ?>
+<?php if (substr('2026.12.06.0010', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -466,7 +468,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.06.0000: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.06.0010: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -1436,6 +1438,95 @@ foreach (($disks ?? []) as $cabinDisk) {
 <link type="text/css" rel="stylesheet" href="<?php autov('/plugins/Cabin/styles/stats.css') ?>">
 <div id="tft-stats" data-endpoint="/plugins/Cabin/include/stats.php" data-disks="<?= htmlspecialchars(json_encode($cabinStatsDisks), ENT_QUOTES) ?>"></div>
 <script src="<?php autov('/plugins/Cabin/scripts/stats.js') ?>"></script>
+CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/changelog.json <<'CABIN_PLUGIN_EOF'
+[
+ {
+  "version": "2026.12.06.0010",
+  "date": "2026-12-05T17:46:06-05:00",
+  "notes": "- Apps: the app panel's content starts below the CLOSE bar, so the icon is no longer cut off.\n- The \"Cabin updated\" window now lists what's new in each version (Cabin ships its own notes), with an All changes link.\n- Fixed: the top bar's meters and Quick actions button sat under Unraid's server name and buttons (which Unraid lays over the bar's right end). They now follow the page name on the left, and the meters step aside if they would still reach it.\n- Dashboard: the System tile's rings are now labelled bars (RAM, boot device, log filesystem, Docker vdisk), amber or red when they run high.\n- Dashboard: pools and the array get a usage bar under their \"used of\" line; the summary strip at the top is gone (the top bar has the live meters).\n- Dashboard: calmer tile headers with a small neutral icon square.\n- New sidebar: the Cabin logo with your server's name and Unraid's version at the top, and the menu in groups (Overview, Storage, Apps, System) with line icons.\n- New top bar (sidebar layout): live CPU and RAM meters, and one Quick actions button that opens Unraid's buttons (lock, search, terminal, log, ...) in a small panel. The meters step aside when the bar runs out of room. Unraid's header picture keeps working as before.\n- Dashboard tiles use matching line icons.\n- The \"Connected server\" box is gone (the server's name is at the top of the sidebar now).\n- New: sidebar colour (with the top bar), one for Light and one for Dark / OLED; the text on it adjusts itself to stay readable.\n- The sidebar's divider line follows the sidebar's text colour, so it shows in Light too.\n- Fixed: background and login photos now upload. They are shrunk in the browser to 2560 pixels first, and sent the way Unraid accepts (a multipart upload never reached the server).\n- Fixed: the server badge in the header was white-on-white in Dark mode; it is now a neutral circle.\n- Fixed: background photo upload could hang on \"Uploading…\"; it now shows progress and says exactly what went wrong.\n- Flat look: the coloured glows under accent buttons and badges are gone.\n- First release of Cabin: a clean, calm theme for the Unraid webGUI with Nimbus-style cards and buttons, based on Aurora Theme by Tunefish (MIT).\n- Light (white, black accent), Dark and OLED black, following Unraid's theme or each device's own light / dark setting.\n- Instrument Sans throughout, flat accent colour with a picker; a black accent turns white in the dark modes.\n- Background: theme, a colour of your own or a photo (uploaded on the settings page), with dimming.\n- Login page: Cabin logo and server name on a centred card, over the theme colour, a colour or a photo.\n- Animations: None, Subtle or Playful.\n- Everything Aurora brings along: sidebar layout, page enhancements, Stats page, Docker groups and compact list.\n- Installing Cabin replaces Aurora Theme, keeping its Docker groups and statistics."
+ },
+ {
+  "version": "2026.12.06.0000",
+  "date": "2026-12-05T17:40:12-05:00",
+  "notes": "- Apps, Mac App Store view: short shelves now spread across all three columns; the Info panel's icon is no longer cut off under the CLOSE bar, and is a rounded App Store icon with a blue Install button."
+ },
+ {
+  "version": "2026.12.05.2350",
+  "date": "2026-12-05T17:32:35-05:00",
+  "notes": "- Apps, Mac App Store view: sections are sideways-scrolling shelves three rows deep with arrows beside See All; Spotlight is one carousel of large banners, each with its app's icon blurred behind it; installed apps say Open; the search bar has a frosted backing when pinned."
+ },
+ {
+  "version": "2026.12.05.2340",
+  "date": "2026-12-05T17:25:58-05:00",
+  "notes": "- Apps page in a Mac App Store style (new default): a sidebar with an icon for each category, Spotlight apps as large coloured banners, and every other app as a compact row with a Get button (Update when there is one, Open when installed). Click an app for its details. Settings → Cabin → Apps page switches back to cards."
+ },
+ {
+  "version": "2026.12.05.2320",
+  "date": "2026-12-05T17:10:01-05:00",
+  "notes": "- Apps page: room between each icon and its name, \"See All ›\" at the right of each row instead of SHOW MORE, thin row scroll bars, and an App Store-style category sidebar."
+ },
+ {
+  "version": "2026.12.05.2310",
+  "date": "2026-12-05T17:03:32-05:00",
+  "notes": "- Apps page: App Store-style cards: rounded app icons, softer cards, bolder names, a caption-style category and a GET-style Info button. Settings → Cabin → Apps page."
+ },
+ {
+  "version": "2026.12.05.2230",
+  "date": "2026-12-05T16:56:34-05:00",
+  "notes": "- Shares page in a Finder style: folders in a grid with a protection dot and size; click one for its details (size, free, storage, SMB/NFS, health) with Open, Settings and Compute size; double-click opens it in the File Manager. Icons / List switches back to Unraid's table. Settings → Cabin → Shares page."
+ },
+ {
+  "version": "2026.12.05.2210",
+  "date": "2026-12-05T16:49:18-05:00",
+  "notes": "- Uptime in the top bar, next to the CPU and RAM meters.\n- Pages fade in as they load (not with Animations set to None).\n- The Nimbus tile shows space stored, file count and free disk space once Nimbus has its stats update."
+ },
+ {
+  "version": "2026.12.05.2150",
+  "date": "2026-12-05T16:32:19-05:00",
+  "notes": "- Log highlighting in Tools → System Log and the disk logs: times, hosts, processes, IP addresses, paths, sizes and words like failed or started in their own colours, plus a Find in log box that marks every match (Enter steps through them). On by default; Settings → Cabin → Log highlighting."
+ },
+ {
+  "version": "2026.12.05.2130",
+  "date": "2026-12-05T16:20:11-05:00",
+  "notes": "- Terminal colours (Settings → Cabin → Terminal): Cabin Dark, Cabin Light, Catppuccin Mocha, Dracula, Nord, Tokyo Night, Solarized Dark, One Dark, or your own background, text and cursor colours."
+ },
+ {
+  "version": "2026.12.05.2110",
+  "date": "2026-12-05T16:04:44-05:00",
+  "notes": "- Dashboard layout settings (Settings → Cabin → Dashboard layout): columns (automatic, 2 or 3) and spacing (compact, comfortable, roomy)."
+ },
+ {
+  "version": "2026.12.05.2000",
+  "date": "2026-12-05T14:16:58-05:00",
+  "notes": "- Docker page settings (Settings → Cabin → Docker page): which list it opens with (compact or all columns), container icon size (small, medium, large) and row spacing (comfortable, dense). Icons and spacing apply to FolderView3's folders too."
+ },
+ {
+  "version": "2026.12.05.1930",
+  "date": "2026-12-05T14:11:58-05:00",
+  "notes": "- Page tabs are an iOS segmented control: the selected tab sits on a raised thumb that slides when you switch.\n- Switches look like iOS: pill track, white knob that springs across; green when on (or your accent, in Settings → Cabin → Switch colour).\n- Parity checks, rebuilds and clears get an animated striped progress bar next to \"Current position\"."
+ },
+ {
+  "version": "2026.12.05.1900",
+  "date": "2026-12-05T14:04:58-05:00",
+  "notes": "- Quick actions moved from the top bar to the bottom of the sidebar (same dots button, now with a label); the panel opens above it."
+ },
+ {
+  "version": "2026.12.05.1830",
+  "date": "2026-12-05T14:00:30-05:00",
+  "notes": "- New: an iPhone-style tab bar along the bottom on phones, with four tabs you pick in Settings → Cabin and a More tab that slides up the whole menu."
+ },
+ {
+  "version": "2026.12.05.1800",
+  "date": "2026-12-05T13:47:45-05:00",
+  "notes": "- Dashboard tiles: when a service can't be reached the tile now says why (nothing listening, timed out), and addresses pointing at this server are retried on 127.0.0.1."
+ },
+ {
+  "version": "2026.12.05.1730",
+  "date": "2026-12-05T13:37:21-05:00",
+  "notes": "- New Dashboard tiles: Immich (photos, videos, library size), Duplicati (each backup job's last and next run, red when one fails), Cloudflare Tunnel (connected or down, number of links), Nimbus (running, with an open button) and Quick links (a grid of your apps). Set them up in Settings → Cabin → Dashboard tiles; keys and passwords stay on the server and never reach the browser."
+ }
+]
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/default.cfg <<'CABIN_PLUGIN_EOF'
 theme="yes"
@@ -4436,6 +4527,37 @@ function cabin_releases_between(string $from, string $to): ?array
     return array_values($found);
 }
 
+/**
+ * The notes Cabin ships for the versions after "from" up to and including "to" (changelog.json,
+ * written by the build), newest first, in the same form as cabin_releases_between().
+ */
+function cabin_changelog_between(string $from, string $to): array
+{
+    $log = json_decode((string) @file_get_contents(dirname(__DIR__) . '/changelog.json'), true);
+    $found = [];
+    foreach (is_array($log) ? $log : [] as $entry) {
+        $version = (string) ($entry['version'] ?? '');
+        if ($version === '' || strcmp($version, $from) <= 0 || strcmp($version, $to) > 0) continue;
+        $found[$version] = [
+            'version' => $version,
+            'date' => (string) ($entry['date'] ?? ''),
+            'notes' => (string) ($entry['notes'] ?? ''),
+            'page' => 'https://github.com/' . CABIN_REPO . '/commits/main',
+        ];
+    }
+    krsort($found, SORT_STRING);
+    return array_values($found);
+}
+
+// Cabin's own notes first; GitHub's releases only when it has none for these versions.
+if (empty($record['releases'])) {
+    $local = cabin_changelog_between($record['from'], $record['to']);
+    if ($local) {
+        $record['releases'] = $local;
+        $record['page'] = 'https://github.com/' . CABIN_REPO . '/commits/main';
+    }
+}
+
 if (!array_key_exists('releases', $record)) {
     $releases = cabin_releases_between($record['from'], $record['to']);
     // Kept only when GitHub answered; after a network problem the next page asks again.
@@ -4644,15 +4766,37 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-apps.js <<'CABIN_PLUGIN_EOF'
     });
   }
 
+  /**
+   * The app panel (.sidenav) starts under Unraid's top bar, but Community Applications pins its
+   * CLOSE bar to the top of the window, and Cabin's taller bar reached over the panel's first
+   * lines (the app's icon). The panel's content now starts below the bar, whatever its height.
+   */
+  function panelOffset() {
+    const panel = document.querySelector('.sidenav');
+    if (!panel || panel.dataset.cabinOffset) return;
+    panel.dataset.cabinOffset = '1';
+    const fit = function () {
+      const bar = document.querySelector('.popupCloseArea');
+      if (!bar || !panel.classList.contains('sidenavShow')) return;
+      panel.style.paddingTop = '';
+      const overlap = bar.getBoundingClientRect().bottom - panel.getBoundingClientRect().top;
+      if (overlap > 0) panel.style.paddingTop = Math.ceil(overlap + 8) + 'px';
+    };
+    new MutationObserver(function () { requestAnimationFrame(fit); }).observe(panel, { attributes: true, attributeFilter: ['class'] });
+    window.addEventListener('resize', fit);
+    fit();
+  }
+
   function start() {
+    panelOffset();
     const area = document.querySelector('.mainArea');
     if (!area) return;
     let queued = false;
     new MutationObserver(function () {
       if (queued) return;
       queued = true;
-      requestAnimationFrame(function () { queued = false; mark(); arrows(); });
-    }).observe(area, { childList: true, subtree: true });
+      requestAnimationFrame(function () { queued = false; mark(); arrows(); panelOffset(); });
+    }).observe(document.body, { childList: true, subtree: true });
     mark();
     arrows();
   }
@@ -11156,8 +11300,8 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/updated.js <<'CABIN_PLUGIN_EOF'
     const releases = Array.isArray(info.releases) ? info.releases : null;
     const body = element('div', 'tp-upd-body');
     body.append(element('div', 'tp-upd-section', releases && releases.length > 1 ? "What's new in " + releases.length + ' versions' : "What's new"));
-    if (!releases) body.append(element('p', 'tp-upd-empty', 'The release notes could not be loaded from GitHub just now.'));
-    else if (!releases.length) body.append(element('p', 'tp-upd-empty', 'There are no release notes for this version on GitHub.'));
+    if (!releases) body.append(element('p', 'tp-upd-empty', 'The notes could not be loaded just now.'));
+    else if (!releases.length) body.append(element('p', 'tp-upd-empty', 'There are no notes for this version.'));
     else if (releases.length === 1) body.append(releases[0].notes ? notes(releases[0].notes) : element('p', 'tp-upd-empty', 'This release has no notes.'));
     else releases.forEach(function (release) {
       const block = element('section', 'tp-upd-release');
@@ -11175,7 +11319,7 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/updated.js <<'CABIN_PLUGIN_EOF'
     });
 
     const actions = element('div', 'tp-upd-actions');
-    const link = element('a', 'tp-upd-button', 'Release notes on GitHub');
+    const link = element('a', 'tp-upd-button', 'All changes');
     link.href = info.page || 'https://github.com/HMMael/cabin-release/releases';
     link.target = '_blank';
     link.rel = 'noopener';
@@ -26654,7 +26798,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.06.0000 is installed."
+echo "Cabin 2026.12.06.0010 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
