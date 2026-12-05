@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.05.1900"
+        version="2026.12.05.1930"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,10 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.05.1900
+###2026.12.05.1930
+- Page tabs are an iOS segmented control: the selected tab sits on a raised thumb that slides when you switch.
+- Switches look like iOS: pill track, white knob that springs across; green when on (or your accent, in Settings → Cabin → Switch colour).
+- Parity checks, rebuilds and clears get an animated striped progress bar next to "Current position".
 - Quick actions moved from the top bar to the bottom of the sidebar (same dots button, now with a label); the panel opens above it.
 - New: an iPhone-style tab bar along the bottom on phones, with four tabs you pick in Settings → Cabin and a More tab that slides up the whole menu.
 - Dashboard tiles: when a service can't be reached the tile now says why (nothing listening, timed out), and addresses pointing at this server are retried on 127.0.0.1.
@@ -68,10 +71,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.1900" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.1930" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.1900" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.1930" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -91,6 +94,7 @@ if (($cabin['dark_style'] ?? 'dark') == 'oled') $cabinClasses[] = 'cabin-oled';
 $cabinBackground = (string) ($cabin['bg'] ?? 'theme');
 if ($cabinBackground == 'color') $cabinClasses[] = 'cabin-bg-color';
 if ($cabinBackground == 'photo') $cabinClasses[] = 'cabin-bg-photo';
+if (($cabin['switch_color'] ?? 'green') === 'accent') $cabinClasses[] = 'cabin-switch-accent';
 if (($cabin['tabbar'] ?? 'yes') === 'yes') $cabinClasses[] = 'cabin-tabbar';
 $cabinClasses[] = 'cabin-motion-' . (in_array($cabin['motion'] ?? 'subtle', ['none', 'subtle', 'playful'], true) ? ($cabin['motion'] ?? 'subtle') : 'subtle');
 // Display Settings, "Favorites enabled" set to No also turns off the theme's starred cards.
@@ -409,7 +413,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>document.documentElement.classList.add(...<?= json_encode($cabinClasses) ?>);</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.05.1900', -4) === '-dev'): ?>
+<?php if (substr('2026.12.05.1930', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -431,7 +435,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.05.1900: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.05.1930: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -655,6 +659,14 @@ _(Login photo)_:
 
 > Shrunk to 2560 pixels before it is saved, since the login page carries the photo inside it.
 </div>
+
+_(Switch colour)_:
+: <select name="switch_color">
+  <?=mk_option($cabin['switch_color'] ?? 'green', "green", _("iOS green"))?>
+  <?=mk_option($cabin['switch_color'] ?? 'green', "accent", _("Accent colour"))?>
+  </select>
+
+> The colour of switches when they're on (autostart, Basic / Advanced view and the like).
 
 _(Animations)_:
 : <select name="motion">
@@ -1315,6 +1327,7 @@ nimbus_url=""
 links=""
 tabbar="yes"
 tabbar_tabs="Dashboard,Main,Docker,Settings"
+switch_color="green"
 CABIN_PLUGIN_EOF
 base64 -d > /usr/local/emhttp/plugins/Cabin/fonts/instrument-sans-400.woff2 <<'CABIN_PLUGIN_EOF'
 d09GMgABAAAAAEHcABAAAAAAlAAAAEF5AAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGoIQG4GIDByG
@@ -4807,8 +4820,55 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin.js <<'CABIN_PLUGIN_EOF'
     if (meta && !/viewport-fit/.test(meta.content)) meta.content += ', viewport-fit=cover';
   }
 
+  /**
+   * iOS segmented control for page tabs: a raised thumb slides under the selected tab. Unraid
+   * changes aria-selected when a tab is picked; the thumb follows.
+   */
+  function segmented() {
+    document.querySelectorAll('.tabs .tabs-container').forEach(function (track) {
+      if (track.classList.contains('cabin-seg')) return;
+      track.classList.add('cabin-seg');
+      const thumb = element('span', 'cabin-seg-thumb');
+      thumb.setAttribute('aria-hidden', 'true');
+      track.prepend(thumb);
+      const move = function () {
+        const tab = track.querySelector('[role="tab"][aria-selected="true"]');
+        if (!tab || !tab.offsetWidth) { thumb.style.opacity = '0'; return; }
+        thumb.style.opacity = '1';
+        thumb.style.width = tab.offsetWidth + 'px';
+        thumb.style.transform = 'translateX(' + tab.offsetLeft + 'px)';
+      };
+      move();
+      requestAnimationFrame(function () { requestAnimationFrame(function () { track.classList.add('cabin-seg-ready'); }); });
+      new MutationObserver(move).observe(track, { attributes: true, subtree: true, attributeFilter: ['aria-selected'] });
+      window.addEventListener('resize', move);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(move);
+    });
+  }
+
+  /**
+   * Array operations (parity check, rebuild, clear): a striped bar under "Current position"
+   * that follows the percentage Unraid writes there.
+   */
+  function operationProgress() {
+    const line = document.getElementById('line2');
+    if (!line) return;
+    const cell = line.nextElementSibling || line;
+    const bar = element('span', 'cabin-stripe');
+    const fill = element('span', '');
+    bar.append(fill);
+    const update = function () {
+      const match = /([\d.]+)\s*%/.exec(line.textContent || '');
+      if (!match) { bar.remove(); return; }
+      fill.style.width = Math.min(100, parseFloat(match[1])) + '%';
+      if (!bar.isConnected) cell.append(bar);
+    };
+    update();
+    new MutationObserver(update).observe(line, { childList: true, characterData: true, subtree: true });
+  }
+
   function start() {
-    [brand, menuGroups, topTools, dashboardUsage, tabBar].forEach(function (piece) {
+    [brand, menuGroups, topTools, dashboardUsage, tabBar, segmented, operationProgress].forEach(function (piece) {
       try { piece(); } catch (error) { console.error('Cabin:', error); }
     });
   }
@@ -11273,6 +11333,212 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
 
     :root.cabin-tabbar.cabin-motion-none :is(.cabin-sheet, .cabin-sheet-panel) {
         transition: none;
+    }
+}
+
+/* ==========================================================================
+   iOS segmented tabs, switches and striped progress bars
+   ========================================================================== */
+:root:is(.Theme--black, .Theme--white) {
+    --cabin-switch-on: #34c759;
+
+    &.cabin-switch-accent {
+        --cabin-switch-on: var(--tp-primary);
+    }
+
+    /* Segmented control: a soft track; the selected tab sits on a raised thumb that slides. */
+    & .tabs .tabs-container.cabin-seg {
+        position: relative;
+        gap: 0;
+        padding: 0.3rem;
+        border: 0;
+        border-radius: 11px;
+        background: color-mix(in srgb, var(--tp-text) 8%, transparent);
+        box-shadow: none;
+    }
+
+    & .cabin-seg-thumb {
+        position: absolute;
+        top: 0.3rem;
+        bottom: 0.3rem;
+        left: 0;
+        z-index: 0;
+        width: 0;
+        border-radius: 8px;
+        background: var(--tp-elevated);
+        box-shadow: 0 3px 8px rgb(0 0 0 / 0.12), 0 3px 1px rgb(0 0 0 / 0.04), 0 0 0 0.5px rgb(0 0 0 / 0.04);
+        pointer-events: none;
+    }
+
+    &.Theme--black .cabin-seg-thumb {
+        background: color-mix(in srgb, var(--tp-text) 18%, var(--tp-elevated));
+        box-shadow: 0 3px 8px rgb(0 0 0 / 0.35);
+    }
+
+    & .cabin-seg-ready .cabin-seg-thumb {
+        transition: transform 0.32s cubic-bezier(0.3, 0.75, 0.25, 1), width 0.32s cubic-bezier(0.3, 0.75, 0.25, 1), opacity 0.2s;
+    }
+
+    & .tabs .cabin-seg button[role="tab"] {
+        z-index: 1;
+        min-height: 3.4rem;
+        padding: 0.7rem 1.6rem;
+        border: 0 !important;
+        border-radius: 8px;
+        color: var(--tp-text);
+        font-weight: 500;
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+
+    & .tabs .cabin-seg button[role="tab"]:not([aria-selected="true"]):hover {
+        opacity: 0.7;
+    }
+
+    & .tabs .cabin-seg button[role="tab"][aria-selected="true"] {
+        font-weight: 600;
+    }
+
+    & .tabs .cabin-seg button[role="tab"][aria-selected="true"]:after {
+        display: none;
+    }
+
+    & .tabs .cabin-seg button[role="tab"] :is(i, i.title) {
+        color: inherit !important;
+    }
+
+    /* Thin dividers between unselected neighbours, as on iOS. */
+    & .tabs .cabin-seg button[role="tab"] + button[role="tab"]:before {
+        position: absolute;
+        top: 25%;
+        bottom: 25%;
+        left: 0;
+        width: 1px;
+        background: color-mix(in srgb, var(--tp-text) 16%, transparent);
+        content: "";
+        transition: opacity 0.2s;
+    }
+
+    & .tabs .cabin-seg button[role="tab"][aria-selected="true"]:before,
+    & .tabs .cabin-seg button[role="tab"][aria-selected="true"] + button[role="tab"]:before {
+        opacity: 0;
+    }
+
+    /* iOS switch: a pill track, a white knob that springs across, no symbol. */
+    & .switch-button-background {
+        position: relative;
+        display: inline-block;
+        vertical-align: middle;
+        width: 4.6rem !important;
+        height: 2.8rem !important;
+        border: 0 !important;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--tp-text) 16%, transparent) !important;
+        box-shadow: none !important;
+        transition: background-color 0.25s ease;
+    }
+
+    & .switch-button-background.checked {
+        background: var(--cabin-switch-on) !important;
+    }
+
+    & .switch-button-button {
+        position: absolute;
+        top: 0.2rem !important;
+        left: 0.2rem !important;
+        width: 2.4rem !important;
+        height: 2.4rem !important;
+        border: 0 !important;
+        border-radius: 50%;
+        background: #ffffff !important;
+        box-shadow: 0 3px 8px rgb(0 0 0 / 0.15), 0 3px 1px rgb(0 0 0 / 0.06) !important;
+        transition: transform 0.35s cubic-bezier(0.34, 1.4, 0.64, 1);
+    }
+
+    & .switch-button-button:after {
+        content: none !important;
+    }
+
+    & .switch-button-background.checked .switch-button-button {
+        transform: translateX(1.8rem);
+    }
+
+    & .switch-button-label {
+        line-height: 2.8rem;
+    }
+
+    & .switch-button-label.on {
+        color: var(--tp-text);
+    }
+
+    /* Striped progress: array operations (cabin.js) and any <progress> element. */
+    & .cabin-stripe {
+        display: block;
+        width: 24rem;
+        max-width: 100%;
+        height: 0.8rem;
+        margin-top: 0.6rem;
+        overflow: hidden;
+        border-radius: 999px;
+        background: var(--tp-subtle);
+    }
+
+    & .cabin-stripe > span,
+    & progress::-webkit-progress-value {
+        display: block;
+        height: 100%;
+        border-radius: 999px;
+        background-color: var(--tp-primary);
+        background-image: linear-gradient(45deg, rgb(255 255 255 / 0.22) 25%, transparent 25%, transparent 50%, rgb(255 255 255 / 0.22) 50%, rgb(255 255 255 / 0.22) 75%, transparent 75%);
+        background-size: 1.6rem 1.6rem;
+        animation: cabin-stripes 0.9s linear infinite;
+        transition: width 0.6s ease;
+    }
+
+    &.Theme--black .cabin-stripe > span {
+        background-image: linear-gradient(45deg, rgb(0 0 0 / 0.18) 25%, transparent 25%, transparent 50%, rgb(0 0 0 / 0.18) 50%, rgb(0 0 0 / 0.18) 75%, transparent 75%);
+    }
+
+    & progress {
+        height: 0.8rem;
+        border: 0;
+        border-radius: 999px;
+        background: var(--tp-subtle);
+        appearance: none;
+        -webkit-appearance: none;
+    }
+
+    & progress::-webkit-progress-bar {
+        border-radius: 999px;
+        background: var(--tp-subtle);
+    }
+
+    & progress::-moz-progress-bar {
+        border-radius: 999px;
+        background-color: var(--tp-primary);
+        background-image: linear-gradient(45deg, rgb(255 255 255 / 0.22) 25%, transparent 25%, transparent 50%, rgb(255 255 255 / 0.22) 50%, rgb(255 255 255 / 0.22) 75%, transparent 75%);
+        background-size: 1.6rem 1.6rem;
+        animation: cabin-stripes 0.9s linear infinite;
+    }
+
+    &.cabin-motion-none :is(.cabin-stripe > span, .cabin-seg-thumb, .switch-button-button) {
+        animation: none;
+        transition: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        & .cabin-stripe > span,
+        & .cabin-seg-thumb,
+        & .switch-button-button {
+            animation: none;
+            transition: none;
+        }
+    }
+}
+
+@keyframes cabin-stripes {
+    to {
+        background-position: 1.6rem 0;
     }
 }
 CABIN_PLUGIN_EOF
@@ -24296,7 +24562,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.05.1900 is installed."
+echo "Cabin 2026.12.05.1930 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
