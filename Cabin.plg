@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.05.2150"
+        version="2026.12.05.2210"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,10 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.05.2150
+###2026.12.05.2210
+- Uptime in the top bar, next to the CPU and RAM meters.
+- Pages fade in as they load (not with Animations set to None).
+- The Nimbus tile shows space stored, file count and free disk space once Nimbus has its stats update.
 - Log highlighting in Tools → System Log and the disk logs: times, hosts, processes, IP addresses, paths, sizes and words like failed or started in their own colours, plus a Find in log box that marks every match (Enter steps through them). On by default; Settings → Cabin → Log highlighting.
 - Terminal colours (Settings → Cabin → Terminal): Cabin Dark, Cabin Light, Catppuccin Mocha, Dracula, Nord, Tokyo Night, Solarized Dark, One Dark, or your own background, text and cursor colours.
 - Dashboard layout settings (Settings → Cabin → Dashboard layout): columns (automatic, 2 or 3) and spacing (compact, comfortable, roomy).
@@ -75,10 +78,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.2150" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.2210" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.2150" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.2210" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -425,7 +428,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(($cabin['docker_view'] ?? 'compact') === 'full' ? 'full' : 'compact') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.05.2150', -4) === '-dev'): ?>
+<?php if (substr('2026.12.05.2210', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -447,7 +450,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.05.2150: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.05.2210: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -874,8 +877,12 @@ _(Tunnel metrics address)_:
 _(Nimbus address)_:
 : <input type="url" name="nimbus_url" placeholder="http://192.168.1.125:8090" value="<?= htmlspecialchars($cabin['nimbus_url'] ?? '') ?>">
 
-> Shows whether Nimbus is running, with a button to open it. Storage figures follow with the next
-> Nimbus update.
+_(Nimbus stats token)_:
+: <input type="password" name="nimbus_token" autocomplete="off" placeholder="_(Only if Nimbus has STATS_TOKEN set)_" value="<?= htmlspecialchars($cabin['nimbus_token'] ?? '') ?>">
+
+> Shows space stored, file count and free disk space once Nimbus has its stats update; until
+> then, whether it is running. Leave the token empty unless you set `STATS_TOKEN` on the Nimbus
+> container.
 
 _(Quick links)_:
 : <textarea id="cabin-links-edit" rows="6" placeholder="Immich | http://192.168.1.125:2283&#10;Vaultwarden | https://jones.systemjones.com" style="width:100%;max-width:56rem"><?= htmlspecialchars(implode("\n", array_filter(preg_split('/\s*;;\s*/', trim((string) ($cabin['links'] ?? '')))))) ?></textarea><input type="hidden" name="links" id="cabin-links" value="<?= htmlspecialchars($cabin['links'] ?? '') ?>">
@@ -1337,7 +1344,7 @@ if (($cabinTileCfg['theme'] ?? 'yes') === 'yes') {
     }
     if ($cabinTileUrl('nimbus_url') !== '') {
         $cabinTiles .= $cabinTileHead('cabin_nimbus', 'Nimbus', 'cloud-up', 'Loading…', $cabinTileUrl('nimbus_url'))
-            . "<tr><td><div class='cabin-tile' data-cabin-tile='nimbus'><p class='cabin-note'>Storage and file counts arrive with the next Nimbus update.</p></div></td></tr></tbody>";
+            . "<tr><td><div class='cabin-tile' data-cabin-tile='nimbus'><div class='cabin-stats' data-cabin='nimbus-stats' hidden><div><b data-cabin='stored'>–</b><span>Stored</span></div><div><b data-cabin='files'>–</b><span>Files</span></div><div><b data-cabin='free'>–</b><span>Free</span></div></div><span class='cabin-usage cabin-nimbus-bar' hidden><span data-cabin='diskbar'></span></span><p class='cabin-note' data-cabin='nimbus-note'>Storage and file counts show once Nimbus is updated.</p></div></td></tr></tbody>";
     }
     $cabinLinks = [];
     foreach (preg_split('/\s*;;\s*/', trim((string) ($cabinTileCfg['links'] ?? ''))) as $cabinEntry) {
@@ -1431,6 +1438,7 @@ term_bg=""
 term_fg=""
 term_cursor=""
 log_highlight="yes"
+nimbus_token=""
 CABIN_PLUGIN_EOF
 base64 -d > /usr/local/emhttp/plugins/Cabin/fonts/instrument-sans-400.woff2 <<'CABIN_PLUGIN_EOF'
 d09GMgABAAAAAEHcABAAAAAAlAAAAEF5AAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGoIQG4GIDByG
@@ -3852,7 +3860,7 @@ CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/include/meters.php <<'CABIN_PLUGIN_EOF'
 <?php
 // Cabin: the processor and memory load for the meters in the top bar.
-//   GET  returns {"cpu": 0-100, "ram": 0-100, "ramUsed": bytes, "ramTotal": bytes}
+//   GET  returns {"cpu": 0-100, "ram": 0-100, "ramUsed": bytes, "ramTotal": bytes, "uptime": seconds}
 // The processor load is measured over a quarter of a second (/proc/stat), the memory in use is
 // the total less what the kernel says is available (/proc/meminfo), as Unraid's Dashboard does.
 
@@ -3889,6 +3897,7 @@ echo json_encode([
     'ram' => $total > 0 ? (int) round(100 * $used / $total) : 0,
     'ramUsed' => $used,
     'ramTotal' => $total,
+    'uptime' => (int) floatval(strtok((string) @file_get_contents('/proc/uptime'), ' ')),
 ]);
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/include/plugin-recheck.php <<'CABIN_PLUGIN_EOF'
@@ -4297,8 +4306,17 @@ if ($tile === 'tunnel') {
 if ($tile === 'nimbus') {
     $url = cabin_tile_url($cfg, 'nimbus_url');
     if ($url === '') cabin_tile_answer(['ok' => false, 'setup' => true, 'error' => 'Add Nimbus\'s address in Cabin\'s settings.']);
+    $headers = ['Accept: application/json'];
+    $token = trim((string) ($cfg['nimbus_token'] ?? ''));
+    if ($token !== '') $headers[] = 'Authorization: Bearer ' . $token;
+    $stats = cabin_tile_request("$url/api/server/stats", 'GET', $headers);
+    $data = json_decode($stats['body'], true);
+    if ($stats['status'] === 200 && is_array($data)) {
+        cabin_tile_answer(['ok' => true, 'stats' => true] + array_intersect_key($data, array_flip(['total', 'free', 'used', 'files', 'folders', 'stored', 'users', 'version'])));
+    }
+    // An older Nimbus without the stats endpoint: just whether it answers.
     $page = cabin_tile_request($url . '/');
-    cabin_tile_answer($page['status'] >= 200 && $page['status'] < 400 ? ['ok' => true] : cabin_tile_problem($page, 'Nimbus'));
+    cabin_tile_answer($page['status'] >= 200 && $page['status'] < 400 ? ['ok' => true, 'stats' => false] : cabin_tile_problem($page, 'Nimbus'));
 }
 
 http_response_code(400);
@@ -4726,8 +4744,29 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-tiles.js <<'CABIN_PLUGIN_EOF
       put(tile, 'state', data.ok ? 'Connected' : 'Down');
       status(tile, data.ok ? 'ok' : 'bad', data.ok ? 'Connected to Cloudflare' : (data.error || 'Not connected'));
     },
-    nimbus: function (tile) {
-      status(tile, 'ok', 'Running');
+    nimbus: function (tile, data) {
+      const stats = tile.querySelector('[data-cabin="nimbus-stats"]');
+      const bar = tile.querySelector('.cabin-nimbus-bar');
+      const note = tile.querySelector('[data-cabin="nimbus-note"]');
+      if (!data.stats) {
+        status(tile, 'ok', 'Running');
+        return;
+      }
+      stats.hidden = false;
+      note.hidden = true;
+      put(tile, 'stored', size(data.stored));
+      put(tile, 'files', count(data.files));
+      put(tile, 'free', size(data.free));
+      if (data.total > 0) {
+        const percent = Math.round(100 * data.used / data.total);
+        bar.hidden = false;
+        bar.querySelector('span').style.width = percent + '%';
+        bar.classList.toggle('cabin-warn', percent >= 80 && percent < 90);
+        bar.classList.toggle('cabin-danger', percent >= 90);
+        status(tile, 'ok', 'Running · disk ' + percent + '% used' + (data.version && data.version !== 'dev' ? ' · ' + data.version : ''));
+      } else {
+        status(tile, 'ok', 'Running');
+      }
     },
   };
 
@@ -4895,6 +4934,10 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin.js <<'CABIN_PLUGIN_EOF'
     };
     const cpu = meter('CPU');
     const ram = meter('RAM');
+    const up = element('span', 'cabin-meter cabin-uptime');
+    const upValue = element('b', '', '–');
+    up.append(element('span', '', 'Up'), upValue);
+    meters.append(up);
     tools.append(meters);
 
     const crumb = header.querySelector('.tp-crumb');
@@ -4981,6 +5024,13 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin.js <<'CABIN_PLUGIN_EOF'
           ram.fill.style.width = data.ram + '%';
           ram.value.textContent = data.ram + '%';
           ram.box.title = 'Memory: ' + gigabytes(data.ramUsed) + ' of ' + gigabytes(data.ramTotal);
+          if (data.uptime > 0) {
+            const days = Math.floor(data.uptime / 86400);
+            const hours = Math.floor(data.uptime % 86400 / 3600);
+            const minutes = Math.floor(data.uptime % 3600 / 60);
+            upValue.textContent = days ? days + 'd ' + hours + 'h' : hours ? hours + 'h ' + minutes + 'm' : minutes + 'm';
+            up.title = 'Up ' + days + ' days, ' + hours + ' hours, ' + minutes + ' minutes';
+          }
           [cpu, ram].forEach(function (one, index) {
             const percent = index ? data.ram : data.cpu;
             one.box.classList.toggle('cabin-warn', percent >= 75 && percent < 90);
@@ -11055,6 +11105,15 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
             white-space: nowrap;
         }
 
+        & .cabin-uptime {
+            padding-left: 1.4rem;
+            border-left: 1px solid var(--tp-border);
+        }
+
+        & .cabin-uptime b {
+            min-width: 0;
+        }
+
         & .cabin-meter b {
             min-width: 3.2ch;
             color: var(--tp-text);
@@ -12041,6 +12100,47 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
         font-size: 1.2rem;
         white-space: nowrap;
     }
+}
+
+/* ==========================================================================
+   Page fade: each page's content fades and rises in as it loads (not with Animations set
+   to None, or the system's Reduce Motion).
+   ========================================================================== */
+:root:is(.Theme--black, .Theme--white):not(.cabin-motion-none) #displaybox {
+    animation: cabin-page-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+:root.cabin-motion-playful:is(.Theme--black, .Theme--white) #displaybox {
+    animation-duration: 0.45s;
+}
+
+@keyframes cabin-page-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root:is(.Theme--black, .Theme--white) #displaybox {
+        animation: none;
+    }
+}
+
+:root:is(.Theme--black, .Theme--white) table.dashboard .cabin-nimbus-bar {
+    display: block;
+    max-width: none;
+    margin: 1.2rem 0 0.2rem;
+}
+
+:root:is(.Theme--black, .Theme--white) table.dashboard .cabin-nimbus-bar[hidden],
+:root:is(.Theme--black, .Theme--white) table.dashboard .cabin-stats[hidden] {
+    display: none;
 }
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/styles/enhance.css <<'CABIN_PLUGIN_EOF'
@@ -25066,7 +25166,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.05.2150 is installed."
+echo "Cabin 2026.12.05.2210 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
