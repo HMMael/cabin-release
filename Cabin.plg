@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.05.1600"
+        version="2026.12.05.1630"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.05.1600
+###2026.12.05.1630
+- Fixed: the top bar's meters and Quick actions button sat under Unraid's server name and buttons (which Unraid lays over the bar's right end). They now follow the page name on the left, and the meters step aside if they would still reach it.
 - Dashboard: the System tile's rings are now labelled bars (RAM, boot device, log filesystem, Docker vdisk), amber or red when they run high.
 - Dashboard: pools and the array get a usage bar under their "used of" line; the summary strip at the top is gone (the top bar has the live meters).
 - Dashboard: calmer tile headers with a small neutral icon square.
@@ -63,10 +64,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.1600" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.1630" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.1600" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.1630" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -399,7 +400,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <?php if ($cabinClasses): ?>
 <script>document.documentElement.classList.add(...<?= json_encode($cabinClasses) ?>);</script>
 <?php endif; ?>
-<?php if (substr('2026.12.05.1600', -4) === '-dev'): ?>
+<?php if (substr('2026.12.05.1630', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -421,7 +422,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.05.1600: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.05.1630: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -4219,13 +4220,21 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin.js <<'CABIN_PLUGIN_EOF'
 
     // When the top bar has no room for everything (narrow windows, long page names, Unraid's
     // own buttons), the meters step aside.
+    // Unraid's profile (server name, bell, menu) is laid over the right end of the top bar,
+    // outside the row; the tools sit after the breadcrumb and must end before it begins.
+    const profileLeft = function () {
+      const profile = header.querySelector('#UserProfile, #UnraidHeader .uh-nav-right');
+      if (!profile) return Infinity;
+      let left = Infinity;
+      Array.from(profile.querySelectorAll(':scope > *, :scope > * > *')).forEach(function (part) {
+        const box = part.getBoundingClientRect();
+        if (box.width > 0 && box.height > 0) left = Math.min(left, box.left);
+      });
+      return left;
+    };
     const crowded = function () {
       if (header.scrollWidth > header.clientWidth + 1) return true;
-      // A part of the top bar squeezed narrower than its content (Unraid's profile shrinks and
-      // its name and buttons spill over whatever is to its left).
-      return Array.from(header.querySelectorAll(':scope > *, unraid-user-profile > #UserProfile')).some(function (part) {
-        return part.clientWidth > 0 && part.scrollWidth > part.clientWidth + 1;
-      });
+      return tools.getBoundingClientRect().right + 12 > profileLeft();
     };
     const fit = function () {
       root.classList.remove('cabin-tight');
@@ -10127,12 +10136,17 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
         }
 
         /* ---- Top bar: processor / memory meters and the quick action buttons */
+        /* The tools follow the breadcrumb; Unraid's profile is laid over the bar's right end. */
+        & #header .tp-crumb {
+            margin-right: 0;
+        }
+
         & .cabin-tools {
             display: flex;
             flex: none;
             align-items: center;
             gap: 1rem;
-            margin: 0 1.4rem 0 1.6rem;
+            margin: 0 auto 0 1.6rem;
         }
 
         & .cabin-meters {
@@ -23474,7 +23488,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.05.1600 is installed."
+echo "Cabin 2026.12.05.1630 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
