@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.06.0300"
+        version="2026.12.06.0310"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.06.0300
+###2026.12.06.0310
+- Container icons: right-click a container in the Docker icon view → Change Icon… to give it any icon (an icon from another container, a symbol, an image from your computer or a web address); Use Original Icon puts Unraid's back. Containers without an icon (compose stacks, your own images) now get one automatically from the dashboard-icons set, matched by name and image (immich_server → Immich, a Valkey image → Valkey). The icons show in the icon view, Unraid's list and the Dashboard.
 - Docker page in a Finder style (new default): every container is an app icon, like the Applications folder, and your folders sit among them. Double-click a folder to open it (back / forward and a path at the top), drag icons onto a folder to file them or onto "Docker" in the path to take them out, right-click a container for its actions (WebUI, start, stop, restart, logs, edit, move to a folder) or a folder for Start / Stop / Restart All, Rename, Change Icon and Remove. Double-click a container opens its WebUI (starts it when stopped). New Folder (with the selected containers), search, an icon size slider and a running count. Icons / List switches back to the list; Settings → Cabin → Docker page sets how it opens. The folders are Cabin's groups, so they also show on the Dashboard. While FolderView3 draws the Docker tab, switch the view above the list to Cabin to use them.
 - iPhone app endpoint: a session request for the sign-in token, and plugins without an icon no longer trip the app.
 - For the Cabin iPhone app: native Plugins (update, remove, check for updates) and Apps (browse and search Community Applications, install plugins, set up containers) screens. The app talks to a new endpoint in Cabin, signed in with your webGUI session.
@@ -91,10 +92,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.06.0300" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.06.0310" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.06.0300" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.06.0310" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -153,6 +154,9 @@ if (isset($themeHelper) && method_exists($themeHelper, 'isTopNavTheme') && !$the
 <script defer src="<?php autov('/plugins/Cabin/scripts/cabin.js') ?>"></script>
 <?php if (($cabin['apps_style'] ?? 'mac') === 'mac' && preg_match('#^/Apps/?$#i', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH))): ?>
 <script defer src="<?php autov('/plugins/Cabin/scripts/cabin-apps.js') ?>"></script>
+<?php endif; ?>
+<?php if (preg_match('#^/(Docker|Dashboard)/?$#i', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH))): ?>
+<script defer src="<?php autov('/plugins/Cabin/scripts/cabin-ct-icons.js') ?>"></script>
 <?php endif; ?>
 <?php if (preg_match('#^/Docker/?$#i', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH))): ?>
 <script defer src="<?php autov('/plugins/Cabin/scripts/cabin-docker.js') ?>"></script>
@@ -367,6 +371,8 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 ?>
 <script>window.cabinDockerGroups = <?= json_encode($cabinGroups['docker'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
 <script>window.cabinVmGroups = <?= json_encode($cabinGroups['vm'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
+<?php $cabinCtIcons = json_decode((string) @file_get_contents("$cabinCustomDir/docker-icons.json"), true); ?>
+<script>window.cabinContainerIcons = <?= json_encode((object) (is_array($cabinCtIcons['icons'] ?? null) ? $cabinCtIcons['icons'] : []), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?>;</script>
 <script>window.cabinDecimalMark = <?= json_encode(substr((string) ($display['number'] ?? '.,'), 0, 1) ?: '.') ?>;</script>
 <?php
     // FolderView installed: the switch above the Docker list chooses between its folders and the
@@ -454,7 +460,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(in_array($cabin['docker_view'] ?? 'icons', ['icons', 'full', 'compact'], true) ? ($cabin['docker_view'] ?? 'icons') : 'icons') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.06.0300', -4) === '-dev'): ?>
+<?php if (substr('2026.12.06.0310', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -476,7 +482,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.06.0300: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.06.0310: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -1453,6 +1459,11 @@ foreach (($disks ?? []) as $cabinDisk) {
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/changelog.json <<'CABIN_PLUGIN_EOF'
 [
+ {
+  "version": "2026.12.06.0310",
+  "date": "2026-12-05T21:59:51-05:00",
+  "notes": "- Container icons: right-click a container in the Docker icon view → Change Icon… to give it any icon (an icon from another container, a symbol, an image from your computer or a web address); Use Original Icon puts Unraid's back. Containers without an icon (compose stacks, your own images) now get one automatically from the dashboard-icons set, matched by name and image (immich_server → Immich, a Valkey image → Valkey). The icons show in the icon view, Unraid's list and the Dashboard."
+ },
  {
   "version": "2026.12.06.0300",
   "date": "2026-12-05T21:45:32-05:00",
@@ -2919,6 +2930,131 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/include/CatalogueLib.php <<'CABIN_PLUGIN_EOF'
+<?php
+// Cabin: the Community Applications catalogue, trimmed and cached in RAM (/tmp/cabin), for the
+// iPhone app's Apps screen (native.php) and the Docker page's icon suggestions
+// (container-icons.php).
+
+if (!defined('CABIN_DIR')) define('CABIN_DIR', '/tmp/cabin');
+const CABIN_FEED = CABIN_DIR . '/feed.json';
+const CABIN_INDEX = CABIN_DIR . '/apps-index.json';
+const CABIN_FEEDS = [
+    'https://ca.unraid.net/assets/feed/applicationFeed-small.json',
+    'https://ca.unraid.net/cdn/feed/applicationFeed-small.json',
+    'https://assets.ca.unraid.net/feed/applicationFeed.json',
+];
+
+
+function unraid_version(): string
+{
+    return (string) (@parse_ini_file('/etc/unraid-version')['version'] ?? '0');
+}
+
+/**
+ * The catalogue: downloaded when there is none or it is older than 12 hours. An old copy is
+ * used while offline; null when there is none at all.
+ */
+function load_index(bool $force = false): ?array
+{
+    $fresh = is_file(CABIN_INDEX) && filemtime(CABIN_INDEX) > time() - 12 * 3600;
+    if ($fresh && !$force) {
+        $index = json_decode((string) file_get_contents(CABIN_INDEX), true);
+        if (is_array($index) && !empty($index['apps'])) return $index;
+    }
+    foreach (CABIN_FEEDS as $url) {
+        $curl = curl_init($url);
+        $out = fopen(CABIN_FEED . '.part', 'w');
+        curl_setopt_array($curl, [CURLOPT_FILE => $out, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_TIMEOUT => 60,
+            CURLOPT_FOLLOWLOCATION => true, CURLOPT_FAILONERROR => true, CURLOPT_ENCODING => '']);
+        $ok = curl_exec($curl);
+        curl_close($curl);
+        fclose($out);
+        if (!$ok) continue;
+        $feed = json_decode((string) file_get_contents(CABIN_FEED . '.part'), true);
+        @unlink(CABIN_FEED . '.part');
+        if (!is_array($feed['applist'] ?? null) || !$feed['applist']) continue;
+        $index = build_index($feed);
+        file_put_contents(CABIN_INDEX, json_encode($index, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE));
+        return $index;
+    }
+    @unlink(CABIN_FEED . '.part');
+    // Offline: an old copy is better than nothing.
+    $index = is_file(CABIN_INDEX) ? json_decode((string) file_get_contents(CABIN_INDEX), true) : null;
+    return is_array($index) && !empty($index['apps']) ? $index : null;
+}
+
+/** A feed field as text: some templates have lists or objects where text is expected. */
+function s($value): string
+{
+    if (is_array($value)) {
+        $value = $value['Name'] ?? $value['name'] ?? (array_is_list($value) ? implode(' ', array_filter($value, 'is_scalar')) : '');
+    }
+    return is_scalar($value) ? trim((string) $value) : '';
+}
+
+function clean_text(string $text): string
+{
+    $text = str_replace(["\r\n", "\r"], "\n", $text);
+    $text = html_entity_decode(strip_tags(str_ireplace(['<br>', '<br/>', '<br />'], "\n", $text)), ENT_QUOTES);
+    $text = preg_replace('/\[\/?[a-z]+[^\]]*\]/i', '', $text);  // CA's [b] [br] markup
+    $text = preg_replace("/[ \t]+/", ' ', $text);
+    $text = preg_replace("/\n\s*\n\s*/", "\n\n", $text);
+    return trim($text);
+}
+
+function build_index(array $feed): array
+{
+    $os = unraid_version();
+    $cats = [];
+    foreach ($feed['categories'] ?? [] as $cat) {
+        $key = rtrim((string) ($cat['Cat'] ?? ''), ':');
+        if ($key !== '' && $key !== 'Language' && $key !== 'Other') $cats[$key] = (string) ($cat['Des'] ?? $key);
+    }
+    $apps = [];
+    foreach ($feed['applist'] as $o) {
+        $name = trim(s($o['Name'] ?? ''));
+        $plugin = !empty($o['Plugin']);
+        if ($name === '' || !empty($o['Language']) || !empty($o['Blacklist']) || !empty($o['Deprecated'])) continue;
+        if (!empty($o['hideFromCA']) || !empty($o['hideFromWeb'])) continue;
+        if ($plugin ? empty($o['PluginURL']) : empty($o['Repository'])) continue;
+        if (!empty($o['MinVer']) && version_compare($os, s($o['MinVer']), '<')) continue;
+        if (!empty($o['MaxVer']) && version_compare($os, s($o['MaxVer']), '>')) continue;
+        $top = [];
+        foreach ((array) ($o['CategoryList'] ?? []) as $c) {
+            $t = explode('-', (string) $c)[0];
+            if (isset($cats[$t]) && !in_array($t, $top, true)) $top[] = $t;
+        }
+        if ($plugin && !in_array('Plugins', $top, true)) $top[] = 'Plugins';
+        $repo = preg_replace("/'s Repository$/i", '', s($o['Repo'] ?? ''));
+        $author = s($o['PluginAuthor'] ?? $o['Author'] ?? '') ?: s($o['Maintainer'] ?? '') ?: $repo;
+        $apps[] = [
+            'id' => count($apps),
+            'name' => $name,
+            'author' => clean_text($author),
+            'repo' => $repo,
+            'kind' => $plugin ? 'plugin' : 'docker',
+            'overview' => mb_strimwidth(clean_text(s($o['Overview'] ?? $o['Description'] ?? '')), 0, 1600, '…'),
+            'icon' => preg_match('#^https?://#', s($o['Icon'] ?? '')) ? s($o['Icon']) : '',
+            'cats' => $top,
+            'url' => s($plugin ? $o['PluginURL'] : ($o['TemplateURL'] ?? '')),
+            'image' => $plugin ? '' : strtolower(preg_replace('/:[^:\/]*$/', '', s($o['Repository']))),
+            'support' => s($o['Support'] ?? ''),
+            'project' => s($o['Project'] ?? ''),
+            'downloads' => (int) ($o['downloads'] ?? 0),
+            'trending' => (float) ($o['trending'] ?? 0),
+            'added' => (int) ($o['FirstSeen'] ?? 0),
+            'updated' => (int) ($o['LastUpdate'] ?? 0),
+            'spotlight' => !empty($o['RecommendedRaw']) ? (int) strtotime(s($o['RecommendedRaw'])) : 0,
+            'official' => !empty($o['Official']) || !empty($o['LTOfficial']),
+            'beta' => !empty($o['Beta']) && $o['Beta'] !== 'false',
+            'requires' => clean_text(s($o['Requires'] ?? '')),
+        ];
+    }
+    return ['built' => time(), 'feedDate' => (string) ($feed['last_updated'] ?? ''), 'categories' => $cats, 'apps' => $apps];
+}
+
+CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/include/GroupIconsLib.php <<'CABIN_PLUGIN_EOF'
 <?php
 
@@ -2937,6 +3073,9 @@ cat > /usr/local/emhttp/plugins/Cabin/include/GroupIconsLib.php <<'CABIN_PLUGIN_
  */
 
 const CABIN_GROUP_ICON_DIR = '/boot/config/plugins/Cabin/group-icons';
+// Icons picked for single containers ({"icons": {"<container>": "<icon>"}}), container-icons.php.
+// Their uploads live with the groups' and count as in use too.
+const CABIN_CONTAINER_ICONS_FILE = '/boot/config/plugins/Cabin/docker-icons.json';
 const CABIN_GROUP_ICON_MAX_BYTES = 1048576;
 const CABIN_GROUP_ICON_MAX_SIDE = 2048;
 const CABIN_GROUP_ICON_TYPES = [IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_GIF => 'gif', IMAGETYPE_WEBP => 'webp'];
@@ -3079,6 +3218,13 @@ function cabin_group_icons_in_use(array $groupFiles): array
             if ($file !== '') {
                 $used[$file] = true;
             }
+        }
+    }
+    $containers = json_decode((string) @file_get_contents(CABIN_CONTAINER_ICONS_FILE), true);
+    foreach (is_array($containers['icons'] ?? null) ? $containers['icons'] : [] as $icon) {
+        $file = is_string($icon) ? cabin_group_icon_file($icon) : '';
+        if ($file !== '') {
+            $used[$file] = true;
         }
     }
     return $used;
@@ -3613,6 +3759,55 @@ echo json_encode([
             : "Installed version $installed is the newest " . (cabin_channel() === 'dev' ? 'build' : 'release') . '.')),
 ]);
 CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/include/container-icons.php <<'CABIN_PLUGIN_EOF'
+<?php
+// Icons picked for single containers in the Docker tab's icon view, shown wherever Unraid draws
+// the container (Docker tab, Dashboard), by scripts/cabin-ct-icons.js.
+//   GET                             {"icons": {"<container>": "<icon>", ...}}
+//   POST name=<container> icon=<icon>  sets it; an empty icon goes back to Unraid's own
+// An icon is one of the forms GroupIconsLib.php accepts (a Font Awesome name, an image on this
+// server, or an uploaded image). Unraid checks its csrf_token on every POST before this runs.
+
+require_once __DIR__ . '/GroupIconsLib.php';
+
+header('Content-Type: application/json');
+header('Cache-Control: no-store');
+
+function cabin_ct_icons_load(): array
+{
+    $stored = json_decode((string) @file_get_contents(CABIN_CONTAINER_ICONS_FILE), true);
+    $icons = [];
+    foreach (is_array($stored['icons'] ?? null) ? $stored['icons'] : [] as $name => $icon) {
+        if (is_string($name) && preg_match('/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/', $name) && cabin_group_icon_valid($icon)) {
+            $icons[$name] = $icon;
+        }
+    }
+    return $icons;
+}
+
+$icons = cabin_ct_icons_load();
+
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    $name = (string) ($_POST['name'] ?? '');
+    $icon = (string) ($_POST['icon'] ?? '');
+    if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/', $name) || ($icon !== '' && !cabin_group_icon_valid($icon))) {
+        http_response_code(400);
+        echo json_encode(['error' => 'a container name and a valid icon, please']);
+        exit;
+    }
+    if ($icon === '') unset($icons[$name]); else $icons[$name] = $icon;
+    ksort($icons);
+    if (!is_dir(dirname(CABIN_CONTAINER_ICONS_FILE))) mkdir(dirname(CABIN_CONTAINER_ICONS_FILE), 0755, true);
+    if (file_put_contents(CABIN_CONTAINER_ICONS_FILE, json_encode(['icons' => (object) $icons], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n", LOCK_EX) === false) {
+        http_response_code(500);
+        echo json_encode(['error' => 'could not write ' . CABIN_CONTAINER_ICONS_FILE]);
+        exit;
+    }
+    cabin_group_icons_prune(['/boot/config/plugins/Cabin/docker-groups.json', '/boot/config/plugins/Cabin/vm-groups.json']);
+}
+
+echo json_encode(['icons' => (object) $icons], JSON_UNESCAPED_SLASHES);
+CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/include/cpu.php <<'CABIN_PLUGIN_EOF'
 <?php
 // Processor counters for the Dashboard's processor tile, used when the Unraid API sends no
@@ -4095,13 +4290,7 @@ set_time_limit(120);
 
 const CABIN_DIR = '/tmp/cabin';
 const CABIN_PLUGIN = '/usr/local/emhttp/plugins/dynamix.plugin.manager/scripts/plugin';
-const CABIN_FEED = CABIN_DIR . '/feed.json';
-const CABIN_INDEX = CABIN_DIR . '/apps-index.json';
-const CABIN_FEEDS = [
-    'https://ca.unraid.net/assets/feed/applicationFeed-small.json',
-    'https://ca.unraid.net/cdn/feed/applicationFeed-small.json',
-    'https://assets.ca.unraid.net/feed/applicationFeed.json',
-];
+require_once __DIR__ . '/CatalogueLib.php';
 
 @mkdir(CABIN_DIR, 0700, true);
 
@@ -4246,115 +4435,6 @@ function list_plugins(): array
     return $list;
 }
 
-// ---------------------------------------------------------------------------------------------
-// Community Applications catalogue
-
-function unraid_version(): string
-{
-    return (string) (@parse_ini_file('/etc/unraid-version')['version'] ?? '0');
-}
-
-/** Downloads the catalogue when there is none or it is older than 12 hours. */
-function load_index(bool $force = false): array
-{
-    $fresh = is_file(CABIN_INDEX) && filemtime(CABIN_INDEX) > time() - 12 * 3600;
-    if ($fresh && !$force) {
-        $index = json_decode((string) file_get_contents(CABIN_INDEX), true);
-        if (is_array($index) && !empty($index['apps'])) return $index;
-    }
-    foreach (CABIN_FEEDS as $url) {
-        $curl = curl_init($url);
-        $out = fopen(CABIN_FEED . '.part', 'w');
-        curl_setopt_array($curl, [CURLOPT_FILE => $out, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_TIMEOUT => 60,
-            CURLOPT_FOLLOWLOCATION => true, CURLOPT_FAILONERROR => true, CURLOPT_ENCODING => '']);
-        $ok = curl_exec($curl);
-        curl_close($curl);
-        fclose($out);
-        if (!$ok) continue;
-        $feed = json_decode((string) file_get_contents(CABIN_FEED . '.part'), true);
-        @unlink(CABIN_FEED . '.part');
-        if (!is_array($feed['applist'] ?? null) || !$feed['applist']) continue;
-        $index = build_index($feed);
-        file_put_contents(CABIN_INDEX, json_encode($index, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE));
-        return $index;
-    }
-    @unlink(CABIN_FEED . '.part');
-    // Offline: an old copy is better than nothing.
-    $index = is_file(CABIN_INDEX) ? json_decode((string) file_get_contents(CABIN_INDEX), true) : null;
-    if (is_array($index) && !empty($index['apps'])) return $index;
-    fail('The Community Applications catalogue could not be downloaded. Is the server online?', 502);
-}
-
-/** A feed field as text: some templates have lists or objects where text is expected. */
-function s($value): string
-{
-    if (is_array($value)) {
-        $value = $value['Name'] ?? $value['name'] ?? (array_is_list($value) ? implode(' ', array_filter($value, 'is_scalar')) : '');
-    }
-    return is_scalar($value) ? trim((string) $value) : '';
-}
-
-function clean_text(string $text): string
-{
-    $text = str_replace(["\r\n", "\r"], "\n", $text);
-    $text = html_entity_decode(strip_tags(str_ireplace(['<br>', '<br/>', '<br />'], "\n", $text)), ENT_QUOTES);
-    $text = preg_replace('/\[\/?[a-z]+[^\]]*\]/i', '', $text);  // CA's [b] [br] markup
-    $text = preg_replace("/[ \t]+/", ' ', $text);
-    $text = preg_replace("/\n\s*\n\s*/", "\n\n", $text);
-    return trim($text);
-}
-
-function build_index(array $feed): array
-{
-    $os = unraid_version();
-    $cats = [];
-    foreach ($feed['categories'] ?? [] as $cat) {
-        $key = rtrim((string) ($cat['Cat'] ?? ''), ':');
-        if ($key !== '' && $key !== 'Language' && $key !== 'Other') $cats[$key] = (string) ($cat['Des'] ?? $key);
-    }
-    $apps = [];
-    foreach ($feed['applist'] as $o) {
-        $name = trim(s($o['Name'] ?? ''));
-        $plugin = !empty($o['Plugin']);
-        if ($name === '' || !empty($o['Language']) || !empty($o['Blacklist']) || !empty($o['Deprecated'])) continue;
-        if (!empty($o['hideFromCA']) || !empty($o['hideFromWeb'])) continue;
-        if ($plugin ? empty($o['PluginURL']) : empty($o['Repository'])) continue;
-        if (!empty($o['MinVer']) && version_compare($os, s($o['MinVer']), '<')) continue;
-        if (!empty($o['MaxVer']) && version_compare($os, s($o['MaxVer']), '>')) continue;
-        $top = [];
-        foreach ((array) ($o['CategoryList'] ?? []) as $c) {
-            $t = explode('-', (string) $c)[0];
-            if (isset($cats[$t]) && !in_array($t, $top, true)) $top[] = $t;
-        }
-        if ($plugin && !in_array('Plugins', $top, true)) $top[] = 'Plugins';
-        $repo = preg_replace("/'s Repository$/i", '', s($o['Repo'] ?? ''));
-        $author = s($o['PluginAuthor'] ?? $o['Author'] ?? '') ?: s($o['Maintainer'] ?? '') ?: $repo;
-        $apps[] = [
-            'id' => count($apps),
-            'name' => $name,
-            'author' => clean_text($author),
-            'repo' => $repo,
-            'kind' => $plugin ? 'plugin' : 'docker',
-            'overview' => mb_strimwidth(clean_text(s($o['Overview'] ?? $o['Description'] ?? '')), 0, 1600, '…'),
-            'icon' => preg_match('#^https?://#', s($o['Icon'] ?? '')) ? s($o['Icon']) : '',
-            'cats' => $top,
-            'url' => s($plugin ? $o['PluginURL'] : ($o['TemplateURL'] ?? '')),
-            'image' => $plugin ? '' : strtolower(preg_replace('/:[^:\/]*$/', '', s($o['Repository']))),
-            'support' => s($o['Support'] ?? ''),
-            'project' => s($o['Project'] ?? ''),
-            'downloads' => (int) ($o['downloads'] ?? 0),
-            'trending' => (float) ($o['trending'] ?? 0),
-            'added' => (int) ($o['FirstSeen'] ?? 0),
-            'updated' => (int) ($o['LastUpdate'] ?? 0),
-            'spotlight' => !empty($o['RecommendedRaw']) ? (int) strtotime(s($o['RecommendedRaw'])) : 0,
-            'official' => !empty($o['Official']) || !empty($o['LTOfficial']),
-            'beta' => !empty($o['Beta']) && $o['Beta'] !== 'false',
-            'requires' => clean_text(s($o['Requires'] ?? '')),
-        ];
-    }
-    return ['built' => time(), 'feedDate' => (string) ($feed['last_updated'] ?? ''), 'categories' => $cats, 'apps' => $apps];
-}
-
 /** What is already on the server: plugin file names and container image names. */
 function installed_marks(): array
 {
@@ -4382,9 +4462,15 @@ function shelf(array $apps, string $key, int $count): array
     return array_slice($apps, 0, $count);
 }
 
+/** The catalogue, or the request ends with an explanation. */
+function catalogue(bool $force = false): array
+{
+    return load_index($force) ?? fail('The Community Applications catalogue could not be downloaded. Is the server online?', 502);
+}
+
 function find_app(int $id): array
 {
-    $index = load_index();
+    $index = catalogue();
     $app = $index['apps'][$id] ?? null;
     if (!$app || $app['id'] !== $id) fail('That app is no longer in the catalogue. Pull to refresh.');
     return $app;
@@ -4422,7 +4508,7 @@ switch ($do) {
         job_start('Removing ' . basename($plugin, '.plg'), ['remove', $plugin]);
 
     case 'apps':
-        $index = load_index(($_GET['refresh'] ?? '') === '1');
+        $index = catalogue(($_GET['refresh'] ?? '') === '1');
         $marks = installed_marks();
         $apps = $index['apps'];
         $q = trim((string) ($_GET['q'] ?? ''));
@@ -5239,6 +5325,160 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-apps.js <<'CABIN_PLUGIN_EOF'
   else start();
 })();
 CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-ct-icons.js <<'CABIN_PLUGIN_EOF'
+/*
+ * Cabin: container icons on the Docker tab and the Dashboard's Docker tile.
+ *   - An icon you picked for a container (right-click → Change Icon… in the Docker tab's icon
+ *     view) replaces Unraid's, everywhere Unraid draws the container. Kept on the flash drive,
+ *     docker-icons.json (include/container-icons.php).
+ *   - A container without an icon (Unraid's question mark: compose stacks, your own images) gets
+ *     one from the dashboard-icons set (homarr-labs, on the jsDelivr CDN), looked up by the
+ *     container's name and image: immich_server → immich, a valkey image → valkey. When none
+ *     matches, the question mark stays.
+ * window.cabinCtIcons is shared with the icon view (cabin-docker.js).
+ */
+(function () {
+  'use strict';
+
+  const QUESTION = /\/question\.png(\?|$)/;
+  const CDN = 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/';
+  const BASE = ((document.currentScript && document.currentScript.src) || '').replace(/\/scripts\/[^/]*$/, '');
+  const GROUP_ICON_URL = BASE + '/include/group-icons.php';
+  const SAVE_URL = BASE + '/include/container-icons.php';
+
+  let icons = window.cabinContainerIcons && typeof window.cabinContainerIcons === 'object' && !Array.isArray(window.cabinContainerIcons) ? window.cabinContainerIcons : {};
+
+  function valid(icon) {
+    if (typeof icon !== 'string' || !icon) return false;
+    return /^fa-[a-z0-9-]{1,40}$/.test(icon) || /^upload:[0-9a-f]{40}\.(png|jpg|gif|webp)$/.test(icon)
+      || /^\/(?!\/)[A-Za-z0-9._~%+/-]+\.(png|jpe?g|gif|webp|svg|ico)(\?[A-Za-z0-9=&._-]{0,80})?$/i.test(icon)
+      || /^https:\/\/[^\s"'<>]+$/i.test(icon);
+  }
+
+  function imageUrl(icon) {
+    return icon.startsWith('upload:') ? GROUP_ICON_URL + '?file=' + encodeURIComponent(icon.slice(7)) : icon;
+  }
+
+  /** "immich_machine-learning" → "immich-machine-learning". */
+  function slug(text) {
+    return String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  }
+
+  /** dashboard-icons names to try for a container, most specific first. */
+  function guesses(name, repo) {
+    const base = String(repo || '').split('/').pop().replace(/[:@].*$/, '');
+    const list = [slug(name), slug(base), slug(name).split('-')[0], slug(base).split('-')[0]];
+    return list.filter(function (one, index) { return one.length > 1 && list.indexOf(one) === index; }).slice(0, 4);
+  }
+
+  /** The container's name from the onclick Unraid puts on its icon. */
+  function nameOf(hand) {
+    const call = (hand.getAttribute('onclick') || '').match(/addDockerContainerContext\('((?:\\.|[^'\\])*)'/);
+    return call ? call[1].replace(/\\(.)/g, '$1') : '';
+  }
+
+  /** The image's repository, from the row's "By:" line (Docker tab only). */
+  function repoOf(hand) {
+    const row = hand.closest('tr');
+    const advanced = row && row.querySelector('.advanced');
+    const by = advanced ? advanced.textContent.match(/By:\s*(\S+)/) : null;
+    return by ? by[1] : '';
+  }
+
+  /** Tries the guesses one after another on an <img>; the fallback when none loads. */
+  function tryGuesses(image, list, fallback) {
+    if (!list.length) {
+      image.onerror = null;
+      image.src = fallback;
+      return;
+    }
+    image.onerror = function () { tryGuesses(image, list.slice(1), fallback); };
+    image.src = CDN + list[0] + '.png';
+  }
+
+  /**
+   * A container's icon as an element: the one picked for it (an image or a Font Awesome
+   * symbol), else Unraid's (original), else a guess from the dashboard-icons set, else the
+   * question mark.
+   */
+  function element(name, original, repo) {
+    const chosen = valid(icons[name]) ? icons[name] : '';
+    if (chosen.startsWith('fa-')) {
+      const glyph = document.createElement('i');
+      glyph.className = 'fa ' + chosen + ' cabin-ct-glyph';
+      return glyph;
+    }
+    const image = document.createElement('img');
+    image.alt = '';
+    image.draggable = false;
+    if (chosen) {
+      image.src = imageUrl(chosen);
+    } else if (original && !QUESTION.test(original)) {
+      image.src = original;
+    } else {
+      tryGuesses(image, guesses(name, repo), original || '/plugins/dynamix.docker.manager/images/question.png');
+    }
+    return image;
+  }
+
+  /**
+   * Gives one container icon (Unraid's <img> inside span.hand) its Cabin icon. Each icon is
+   * redrawn only when what should show changed.
+   */
+  function paintHand(hand) {
+    const name = nameOf(hand);
+    const current = hand.querySelector('img, i');
+    if (!name || !current) return;
+    const original = current.dataset.cabinOriginal !== undefined ? current.dataset.cabinOriginal : (current.tagName === 'IMG' ? current.getAttribute('src') || '' : '');
+    const chosen = valid(icons[name]) ? icons[name] : '';
+    const needed = chosen || (original && !QUESTION.test(original) ? 'unraid' : 'guess');
+    if (current.dataset.cabinIconKey === needed) return;
+    if (needed === 'unraid' && current.dataset.cabinIconKey === undefined) {
+      // Unraid's own icon, untouched.
+      current.dataset.cabinIconKey = needed;
+      current.dataset.cabinOriginal = original;
+      return;
+    }
+    const fresh = element(name, original, repoOf(hand));
+    fresh.classList.add('img');
+    fresh.dataset.cabinOriginal = original;
+    fresh.dataset.cabinIconKey = needed;
+    current.replaceWith(fresh);
+  }
+
+  function paint(scope) {
+    (scope || document).querySelectorAll('#docker_list span.hand[onclick], #docker_view span.hand[onclick]').forEach(paintHand);
+  }
+
+  /** Saves the icon picked for a container ('' goes back to Unraid's / the guess). */
+  function save(name, icon) {
+    if (icon) icons[name] = icon; else delete icons[name];
+    window.cabinContainerIcons = icons;
+    paint();
+    const body = new URLSearchParams({ name: name, icon: icon || '', csrf_token: window.csrf_token || '' });
+    return fetch(SAVE_URL, { method: 'POST', credentials: 'same-origin', body: body }).then(function (response) {
+      if (!response.ok) throw new Error('status ' + response.status);
+    });
+  }
+
+  window.cabinCtIcons = { paint: paint, save: save, element: element, original: function (hand) { const icon = hand.querySelector('img, i'); return icon ? (icon.dataset.cabinOriginal !== undefined ? icon.dataset.cabinOriginal : icon.getAttribute('src') || '') : ''; }, repo: repoOf, get: function (name) { return icons[name] || ''; } };
+
+  function start() {
+    ['docker_list', 'docker_view'].forEach(function (id) {
+      const list = document.getElementById(id);
+      if (!list) return;
+      let pending = 0;
+      new MutationObserver(function () {
+        cancelAnimationFrame(pending);
+        pending = requestAnimationFrame(function () { paint(); });
+      }).observe(list, { childList: true, subtree: true });
+      paint();
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EOF'
 /*
  * Cabin: the Docker tab as a Finder window, like /Applications in icon view. Every container is
@@ -5357,6 +5597,8 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
         registry: args[13] || '',
         readme: args[15] || '',
         icon: image ? image.getAttribute('src') : '',
+        original: window.cabinCtIcons ? window.cabinCtIcons.original(hand) : (image ? image.getAttribute('src') : ''),
+        repo: window.cabinCtIcons ? window.cabinCtIcons.repo(hand) : '',
         stack: stack ? stack[1].trim() : '',
       });
     });
@@ -5606,6 +5848,21 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
       });
     }
 
+    // ---- A container's own icon (cabin-ct-icons.js keeps them) ------------------------------
+    function saveContainerIcon(ct, icon) {
+      window.cabinCtIcons.save(ct.name, icon).catch(function (error) {
+        ask({ title: 'Icon not saved', message: 'The server did not accept the icon (' + error.message + ').', confirmLabel: 'OK', hideCancel: true });
+      });
+      draw();
+    }
+
+    function changeContainerIcon(ct) {
+      window.cabinPickGroupIcon({ name: ct.name }, 'docker').then(function (icon) {
+        if (icon === null) return;
+        saveContainerIcon(ct, icon);
+      });
+    }
+
     // ---- Actions on containers --------------------------------------------------------------
     function findContainer(name) {
       return containers.find(function (ct) { return ct.name === name; }) || null;
@@ -5759,6 +6016,8 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
         typeof window.openTerminal === 'function' ? { label: 'Logs', icon: 'fa-navicon', action: function () { window.openTerminal('docker', ct.name, '.log'); } } : null,
         ct.template && !ct.stack && typeof window.editContainer === 'function' ? { label: 'Edit', icon: 'fa-wrench', action: function () { window.editContainer(ct.name, ct.template); } } : null,
         { label: 'Move to', icon: 'fa-folder-o', items: moveItems([ct.name]) },
+        typeof window.cabinPickGroupIcon === 'function' && window.cabinCtIcons ? { label: 'Change Icon…', icon: 'fa-picture-o', action: function () { changeContainerIcon(ct); } } : null,
+        window.cabinCtIcons && window.cabinCtIcons.get(ct.name) ? { label: 'Use Original Icon', icon: 'fa-undo', action: function () { saveContainerIcon(ct, ''); } } : null,
         'divider',
         ct.readme ? { label: 'Read Me First', icon: 'fa-book', href: ct.readme } : null,
         ct.project ? { label: 'Project Page', icon: 'fa-life-ring', href: ct.project } : null,
@@ -5905,13 +6164,15 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
       tile.draggable = true;
       tile.title = ct.name + ' — ' + (busy.has(ct.name) ? busy.get(ct.name) + '…' : ct.started ? (ct.paused ? 'paused' : 'running') : 'stopped') + (ct.update === 1 ? ' · update ready' : '');
       const icon = el('span', 'cabin-dk-icon');
-      if (ct.icon) {
+      const art = window.cabinCtIcons ? window.cabinCtIcons.element(ct.name, ct.original, ct.repo) : null;
+      if (art) {
+        if (art.tagName === 'I') art.classList.add('cabin-dk-glyph');
+        icon.append(art);
+      } else if (ct.icon) {
         const image = el('img');
         image.alt = '';
         image.draggable = false;
-        image.loading = 'lazy';
         image.src = ct.icon;
-        image.addEventListener('error', function () { image.replaceWith(el('i', 'fa fa-cube cabin-dk-noicon')); }, { once: true });
         icon.append(image);
       } else {
         icon.append(el('i', 'fa fa-cube cabin-dk-noicon'));
@@ -15447,6 +15708,30 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
         pointer-events: none;
     }
 
+    /* A Font Awesome symbol picked as a container's icon: on a soft tile, like an app icon. */
+    & .cabin-dk-glyph {
+        display: grid;
+        place-items: center;
+        width: var(--dk-icon);
+        height: var(--dk-icon);
+        border-radius: 22%;
+        color: var(--tp-text);
+        background: linear-gradient(160deg, color-mix(in srgb, var(--tp-text) 8%, var(--tp-elevated)), color-mix(in srgb, var(--tp-text) 16%, var(--tp-elevated)));
+        box-shadow: 0 2px 4px rgb(0 0 0 / 0.16);
+        font-size: calc(var(--dk-icon) * 0.46);
+    }
+
+    /* The same symbol in Unraid's list and on the Dashboard (cabin-ct-icons.js). */
+    & span.hand > i.cabin-ct-glyph {
+        display: inline-grid;
+        place-items: center;
+        width: 3.2rem;
+        height: 3.2rem;
+        border-radius: 22%;
+        background: color-mix(in srgb, var(--tp-text) 10%, transparent);
+        font-size: 1.7rem;
+    }
+
     & .cabin-dk-noicon {
         display: grid;
         place-items: center;
@@ -15459,6 +15744,7 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
     }
 
     & .cabin-dk-app.cabin-stopped .cabin-dk-icon img,
+    & .cabin-dk-app.cabin-stopped .cabin-dk-glyph,
     & .cabin-dk-app.cabin-stopped .cabin-dk-noicon {
         filter: grayscale(0.85) drop-shadow(0 2px 3px rgb(0 0 0 / 0.12));
         opacity: 0.55;
@@ -28805,7 +29091,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.06.0300 is installed."
+echo "Cabin 2026.12.06.0310 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
