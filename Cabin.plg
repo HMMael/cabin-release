@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.06.0050"
+        version="2026.12.06.0300"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.06.0050
+###2026.12.06.0300
+- Docker page in a Finder style (new default): every container is an app icon, like the Applications folder, and your folders sit among them. Double-click a folder to open it (back / forward and a path at the top), drag icons onto a folder to file them or onto "Docker" in the path to take them out, right-click a container for its actions (WebUI, start, stop, restart, logs, edit, move to a folder) or a folder for Start / Stop / Restart All, Rename, Change Icon and Remove. Double-click a container opens its WebUI (starts it when stopped). New Folder (with the selected containers), search, an icon size slider and a running count. Icons / List switches back to the list; Settings → Cabin → Docker page sets how it opens. The folders are Cabin's groups, so they also show on the Dashboard. While FolderView3 draws the Docker tab, switch the view above the list to Cabin to use them.
 - iPhone app endpoint: a session request for the sign-in token, and plugins without an icon no longer trip the app.
 - For the Cabin iPhone app: native Plugins (update, remove, check for updates) and Apps (browse and search Community Applications, install plugins, set up containers) screens. The app talks to a new endpoint in Cabin, signed in with your webGUI session.
 - Apps: fixed the app panel for good: the CLOSE bar stays at the top and the panel's content starts below it, so the icon is whole and the panel no longer opens as a black gap with the content sliding up.
@@ -90,10 +91,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.06.0050" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.06.0300" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.06.0050" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.06.0300" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -152,6 +153,9 @@ if (isset($themeHelper) && method_exists($themeHelper, 'isTopNavTheme') && !$the
 <script defer src="<?php autov('/plugins/Cabin/scripts/cabin.js') ?>"></script>
 <?php if (($cabin['apps_style'] ?? 'mac') === 'mac' && preg_match('#^/Apps/?$#i', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH))): ?>
 <script defer src="<?php autov('/plugins/Cabin/scripts/cabin-apps.js') ?>"></script>
+<?php endif; ?>
+<?php if (preg_match('#^/Docker/?$#i', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH))): ?>
+<script defer src="<?php autov('/plugins/Cabin/scripts/cabin-docker.js') ?>"></script>
 <?php endif; ?>
 <?php if (($cabin['shares_view'] ?? 'finder') === 'finder' && preg_match('#^/Shares/?$#i', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH))): ?>
 <script defer src="<?php autov('/plugins/Cabin/scripts/cabin-shares.js') ?>"></script>
@@ -447,10 +451,10 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <?php endif; ?>
 <?php if ($cabinClasses): ?>
 <script>document.documentElement.classList.add(...<?= json_encode($cabinClasses) ?>);</script>
-<script>window.cabinDockerDefault = <?= json_encode(($cabin['docker_view'] ?? 'compact') === 'full' ? 'full' : 'compact') ?>;</script>
+<script>window.cabinDockerDefault = <?= json_encode(in_array($cabin['docker_view'] ?? 'icons', ['icons', 'full', 'compact'], true) ? ($cabin['docker_view'] ?? 'icons') : 'icons') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.06.0050', -4) === '-dev'): ?>
+<?php if (substr('2026.12.06.0300', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -472,7 +476,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.06.0050: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.06.0300: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -925,12 +929,16 @@ document.getElementById('cabin-links-edit').addEventListener('input', function (
 
 _(Container list)_:
 : <select name="docker_view">
-  <?=mk_option($cabin['docker_view'] ?? 'compact', "compact", _("Compact view"))?>
-  <?=mk_option($cabin['docker_view'] ?? 'compact', "full", _("All columns (Unraid's table)"))?>
+  <?=mk_option($cabin['docker_view'] ?? 'icons', "icons", _("Icons and folders (Finder)"))?>
+  <?=mk_option($cabin['docker_view'] ?? 'icons', "compact", _("Compact list"))?>
+  <?=mk_option($cabin['docker_view'] ?? 'icons', "full", _("All columns (Unraid's table)"))?>
   </select>
 
-> How the Docker page opens. The button above the list still switches between the two; each browser
-> remembers its own choice. With FolderView3's folders on, FolderView3 lays out the list.
+> How the Docker page opens. **Icons and folders** shows every container as an app icon, like
+> Finder's Applications folder, with your folders among them: drag icons onto a folder, right-click
+> for a container's actions, double-click to open its WebUI. The Icons / List buttons at the top
+> still switch; each browser remembers its own choice. With FolderView3's folders on, FolderView3
+> lays out the list.
 
 _(Container icons)_:
 : <select name="docker_icon">
@@ -1446,6 +1454,11 @@ CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/changelog.json <<'CABIN_PLUGIN_EOF'
 [
  {
+  "version": "2026.12.06.0300",
+  "date": "2026-12-05T21:45:32-05:00",
+  "notes": "- Docker page in a Finder style (new default): every container is an app icon, like the Applications folder, and your folders sit among them. Double-click a folder to open it (back / forward and a path at the top), drag icons onto a folder to file them or onto \"Docker\" in the path to take them out, right-click a container for its actions (WebUI, start, stop, restart, logs, edit, move to a folder) or a folder for Start / Stop / Restart All, Rename, Change Icon and Remove. Double-click a container opens its WebUI (starts it when stopped). New Folder (with the selected containers), search, an icon size slider and a running count. Icons / List switches back to the list; Settings → Cabin → Docker page sets how it opens. The folders are Cabin's groups, so they also show on the Dashboard. While FolderView3 draws the Docker tab, switch the view above the list to Cabin to use them."
+ },
+ {
   "version": "2026.12.06.0050",
   "date": "2026-12-05T20:24:30-05:00",
   "notes": "- iPhone app endpoint: a session request for the sign-in token, and plugins without an icon no longer trip the app."
@@ -1585,7 +1598,7 @@ links=""
 tabbar="yes"
 tabbar_tabs="Dashboard,Main,Docker,Settings"
 switch_color="green"
-docker_view="compact"
+docker_view="icons"
 docker_icon="medium"
 docker_density="comfortable"
 dash_columns="auto"
@@ -5226,6 +5239,995 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-apps.js <<'CABIN_PLUGIN_EOF'
   else start();
 })();
 CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EOF'
+/*
+ * Cabin: the Docker tab as a Finder window, like /Applications in icon view. Every container is
+ * an app icon; Cabin's application groups are folders that open in place (back / forward and a
+ * path at the top, as in Finder). Drag icons onto a folder to file them, onto "Docker" in the
+ * path to take them out. Right-click for each container's actions (Unraid's own: WebUI, start,
+ * stop, logs, edit, ...), double-click opens its WebUI. Icons / List switches back to the list.
+ *
+ * Unraid's table stays the source: this reads its rows every time Unraid reloads them, and
+ * runs Unraid's own functions (eventControl, openTerminal, editContainer, ...). The folders are
+ * the same groups as the list view, the Dashboard and the VMs tab use (docker-groups.php).
+ * Not used while FolderView draws the tab.
+ */
+(function () {
+  'use strict';
+
+  const VIEW_KEY = 'cabin-docker-finder';
+  const SIZE_KEY = 'cabin-docker-icon-size';
+  const PLACE_KEY = 'cabin-docker-place';
+  const BASE = ((document.currentScript && document.currentScript.src) || '').replace(/\/scripts\/[^/]*$/, '');
+  const GROUPS_URL = BASE + '/include/docker-groups.php';
+  const GROUP_ICON_URL = BASE + '/include/group-icons.php';
+  const EVENTS_URL = '/plugins/dynamix.docker.manager/include/Events.php';
+  const root = document.documentElement;
+  const coarse = window.matchMedia('(pointer: coarse)');
+
+  const FOLDER = '<svg viewBox="0 0 64 52" aria-hidden="true">'
+    + '<path class="cabin-fd-back" d="M4 8a5 5 0 0 1 5-5h15.6a5 5 0 0 1 3.7 1.7l3.4 3.8a5 5 0 0 0 3.7 1.6H55a5 5 0 0 1 5 5V44a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5Z"/>'
+    + '<path class="cabin-fd-front" d="M4 18.5a5 5 0 0 1 5-5h46a5 5 0 0 1 5 5V44a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5Z"/>'
+    + '<path class="cabin-fd-shine" d="M9 15h46"/></svg>';
+  const SVG = {
+    back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+    forward: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
+    icons: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+    list: '<svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>',
+    newFolder: '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M12 10.5v5M9.5 13h5"/></svg>',
+    more: '<svg viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/></svg>',
+    search: '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20"/></svg>',
+  };
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function button(className, label, svg) {
+    const node = el('button', className);
+    node.type = 'button';
+    node.title = label;
+    node.setAttribute('aria-label', label);
+    if (svg) node.innerHTML = svg;
+    return node;
+  }
+
+  function stored(key, fallback) {
+    try { const value = localStorage.getItem(key); return value === null ? fallback : value; } catch (error) { return fallback; }
+  }
+
+  function store(key, value) {
+    try { localStorage.setItem(key, value); } catch (error) { /* storage blocked */ }
+  }
+
+  /** Cabin's themed dialog when it is there, the browser's otherwise. */
+  function ask(options) {
+    if (typeof window.cabinModal === 'function') return window.cabinModal(options);
+    if (options.input) return Promise.resolve(window.prompt(options.title, options.input.value || ''));
+    return Promise.resolve(window.confirm(options.title + (options.message ? '\n\n' + options.message : '')) || null);
+  }
+
+  // ---- Containers, read from Unraid's table ------------------------------------------------
+
+  /**
+   * The arguments Unraid gives its menu for a container (the row's onclick calls
+   * addDockerContainerContext with them): caught by standing in for that function for a moment.
+   */
+  function menuArgs(hand) {
+    const real = window.addDockerContainerContext;
+    let caught = null;
+    window.addDockerContainerContext = function () { caught = Array.prototype.slice.call(arguments); };
+    try {
+      if (typeof hand.onclick === 'function') hand.onclick.call(hand, new MouseEvent('click'));
+    } catch (error) {
+      caught = null;
+    } finally {
+      window.addDockerContainerContext = real;
+    }
+    return caught;
+  }
+
+  function readContainers(list) {
+    const found = [];
+    list.querySelectorAll('span.hand[id]').forEach(function (hand) {
+      if (hand.closest('.outer.apps')) return; // orphan images
+      const args = menuArgs(hand);
+      if (!args || !args[0]) return;
+      const row = hand.closest('tr');
+      const image = hand.querySelector('img');
+      const state = row && row.querySelector('.state');
+      const stack = state ? state.textContent.match(/Compose Stack:\s*(.+)/) : null;
+      found.push({
+        name: String(args[0]),
+        imageId: args[1],
+        template: args[2],
+        started: Boolean(args[3]),
+        paused: Boolean(args[4]),
+        update: Number(args[5]) || 0,
+        autostart: Boolean(args[6]),
+        webui: typeof args[7] === 'string' && args[7] !== '#' ? args[7] : '',
+        tswebui: typeof args[8] === 'string' && args[8] !== '#' ? args[8] : '',
+        shell: args[9] || 'sh',
+        id: String(args[10] || ''),
+        support: args[11] || '',
+        project: args[12] || '',
+        registry: args[13] || '',
+        readme: args[15] || '',
+        icon: image ? image.getAttribute('src') : '',
+        stack: stack ? stack[1].trim() : '',
+      });
+    });
+    return found;
+  }
+
+  // ---- Folders: Cabin's application groups ---------------------------------------------------
+
+  /**
+   * Keeps well-formed folders, each container in the first folder that names it. The folder
+   * objects themselves are kept (and tidied), so code holding one still holds the stored one.
+   */
+  function cleanGroups(list) {
+    const seen = new Set();
+    const names = new Set();
+    return (Array.isArray(list) ? list : []).filter(function (group) {
+      if (!group || typeof group.name !== 'string' || !group.name.trim() || !Array.isArray(group.containers)) return false;
+      group.name = group.name.trim();
+      if (names.has(group.name.toLowerCase())) return false;
+      names.add(group.name.toLowerCase());
+      group.containers = group.containers.filter(function (name) {
+        if (typeof name !== 'string' || seen.has(name)) return false;
+        seen.add(name);
+        return true;
+      });
+      return true;
+    });
+  }
+
+  function groupIcon(icon) {
+    if (typeof icon !== 'string' || !icon) return null;
+    if (/^fa-[a-z0-9-]{1,40}$/.test(icon)) return el('i', 'fa ' + icon);
+    const image = el('img');
+    image.alt = '';
+    image.src = icon.startsWith('upload:') ? GROUP_ICON_URL + '?file=' + encodeURIComponent(icon.slice(7)) : icon;
+    image.addEventListener('error', function () { image.remove(); }, { once: true });
+    return image;
+  }
+
+  function start() {
+    const table = document.getElementById('docker_containers');
+    const list = document.getElementById('docker_list');
+    if (!table || !list || document.querySelector('.cabin-dk')) return;
+    // FolderView draws the tab (its folders), unless the switch above the list is on Cabin's view.
+    const fv = window.cabinDockerView;
+    if (fv && (fv.plus || fv.mode !== 'cabin')) return;
+    const anchor = table.closest('.TableContainer') || table;
+    anchor.classList.add('cabin-dk-table');
+
+    let groups = cleanGroups(window.cabinDockerGroups);
+    let changedGroups = false;
+    let containers = [];
+    let place = null; // null: the top level; otherwise a folder's name
+    const past = [];
+    const ahead = [];
+    let selected = new Set(); // 'c:<name>' or 'f:<name>'
+    let lastClicked = '';
+    let query = '';
+    let renaming = null;
+    let dragging = null;
+    const busy = new Map(); // container name -> what is happening
+
+    // ---- The window -------------------------------------------------------------------------
+    const wrap = el('div', 'cabin-dk');
+    const bar = el('div', 'cabin-dk-bar');
+    const nav = el('div', 'cabin-dk-nav');
+    const backButton = button('cabin-dk-navbtn', 'Back', SVG.back);
+    const forwardButton = button('cabin-dk-navbtn', 'Forward', SVG.forward);
+    nav.append(backButton, forwardButton);
+    const path = el('div', 'cabin-dk-path');
+    const seg = el('div', 'cabin-dk-seg');
+    seg.setAttribute('role', 'group');
+    seg.setAttribute('aria-label', 'View');
+    const iconsButton = button('', 'Icons', SVG.icons);
+    const listButton = button('', 'List', SVG.list);
+    seg.append(iconsButton, listButton);
+    const tools = el('div', 'cabin-dk-tools');
+    const newFolderButton = button('cabin-dk-tool', 'New folder', SVG.newFolder);
+    const moreButton = button('cabin-dk-tool', 'More actions', SVG.more);
+    tools.append(newFolderButton, moreButton);
+    const searchBox = el('label', 'cabin-dk-search');
+    searchBox.innerHTML = SVG.search;
+    const searchInput = el('input');
+    searchInput.type = 'search';
+    searchInput.placeholder = 'Search';
+    searchInput.setAttribute('aria-label', 'Search containers');
+    searchBox.append(searchInput);
+    bar.append(nav, path, seg, tools, searchBox);
+
+    const grid = el('div', 'cabin-dk-grid');
+    grid.setAttribute('role', 'listbox');
+    grid.setAttribute('aria-multiselectable', 'true');
+    grid.tabIndex = 0;
+    const status = el('div', 'cabin-dk-status');
+    const statusText = el('span', 'cabin-dk-count');
+    const size = el('input', 'cabin-dk-size');
+    size.type = 'range';
+    size.min = '48';
+    size.max = '112';
+    size.step = '4';
+    size.setAttribute('aria-label', 'Icon size');
+    size.value = stored(SIZE_KEY, '72');
+    status.append(statusText, size);
+    wrap.append(bar, grid, status);
+    // Above Cabin's list toolbar (which sits right before the table), so in list view the
+    // Icons / List switch comes first.
+    const prior = anchor.previousElementSibling;
+    (prior && prior.classList.contains('tp-toolbar') ? prior : anchor).before(wrap);
+
+    function applySize() {
+      wrap.style.setProperty('--dk-icon', size.value + 'px');
+    }
+    size.addEventListener('input', function () { applySize(); store(SIZE_KEY, size.value); });
+    applySize();
+
+    // ---- Icons / List -----------------------------------------------------------------------
+    function setView(view) {
+      const icons = view !== 'list';
+      root.classList.toggle('cabin-dk-icons', icons);
+      iconsButton.setAttribute('aria-pressed', String(icons));
+      listButton.setAttribute('aria-pressed', String(!icons));
+      store(VIEW_KEY, icons ? 'icons' : 'list');
+      // The list keeps its own copy of the groups: after changes here it starts afresh.
+      if (!icons && changedGroups) location.reload();
+    }
+    iconsButton.addEventListener('click', function () { setView('icons'); });
+    listButton.addEventListener('click', function () { setView('list'); });
+    setView(stored(VIEW_KEY, window.cabinDockerDefault === 'icons' || !window.cabinDockerDefault ? 'icons' : 'list'));
+
+    // ---- Saving folders ---------------------------------------------------------------------
+    function saveGroups() {
+      groups = cleanGroups(groups);
+      window.cabinDockerGroups = groups;
+      changedGroups = true;
+      draw();
+      const body = new URLSearchParams({ groups: JSON.stringify(groups), csrf_token: window.csrf_token || '' });
+      return fetch(GROUPS_URL, { method: 'POST', credentials: 'same-origin', body: body })
+        .then(function (response) { if (!response.ok) throw new Error('status ' + response.status); })
+        .catch(function (error) {
+          console.error('Cabin folders:', error);
+          ask({ title: 'Folder change not saved', message: 'The server did not accept the change (' + error.message + '). It will be lost when the page reloads.', confirmLabel: 'OK', hideCancel: true });
+        });
+    }
+
+    function folderOf(name) {
+      return groups.find(function (group) { return group.containers.includes(name); }) || null;
+    }
+
+    function folderNamed(name) {
+      return groups.find(function (group) { return group.name === name; }) || null;
+    }
+
+    function uniqueName(base) {
+      let name = base;
+      let n = 2;
+      while (groups.some(function (group) { return group.name.toLowerCase() === name.toLowerCase(); })) name = base + ' ' + n++;
+      return name;
+    }
+
+    /** Files containers in a folder (null: back to the top level). */
+    function move(names, folder) {
+      groups.forEach(function (group) {
+        group.containers = group.containers.filter(function (name) { return !names.includes(name); });
+      });
+      if (folder) folder.containers = folder.containers.concat(names);
+      selected = new Set(names.map(function (name) { return 'c:' + name; }));
+      saveGroups();
+    }
+
+    function newFolder(names) {
+      const folder = { name: uniqueName(names && names.length ? 'New Folder With Items' : 'untitled folder'), containers: [] };
+      groups.push(folder);
+      if (names && names.length) {
+        groups.forEach(function (group) {
+          if (group !== folder) group.containers = group.containers.filter(function (name) { return !names.includes(name); });
+        });
+        folder.containers = names.slice();
+      }
+      if (place) {
+        // Inside a folder there are no folders: the new one goes to the top level.
+        go(null);
+      }
+      selected = new Set(['f:' + folder.name]);
+      saveGroups().then(function () { rename(folder); });
+    }
+
+    function rename(folder) {
+      const tile = grid.querySelector('[data-key="' + CSS.escape('f:' + folder.name) + '"]');
+      const label = tile && tile.querySelector('.cabin-dk-name');
+      if (!label) return;
+      renaming = folder.name;
+      const input = el('input', 'cabin-dk-rename');
+      input.value = folder.name;
+      input.maxLength = 60;
+      input.setAttribute('aria-label', 'Folder name');
+      label.replaceWith(input);
+      input.focus();
+      input.select();
+      let done = false;
+      function finish(keep) {
+        if (done) return;
+        done = true;
+        renaming = null;
+        const name = input.value.trim();
+        const taken = groups.some(function (group) { return group !== folder && group.name.toLowerCase() === name.toLowerCase(); });
+        if (keep && name && name !== folder.name && !taken) {
+          if (place === folder.name) place = name;
+          folder.name = name;
+          selected = new Set(['f:' + name]);
+          saveGroups();
+        } else {
+          draw();
+          if (keep && taken) ask({ title: 'That name is taken', message: 'There is already a folder called "' + name + '".', confirmLabel: 'OK', hideCancel: true });
+        }
+      }
+      input.addEventListener('keydown', function (event) {
+        event.stopPropagation();
+        if (event.key === 'Enter') finish(true);
+        if (event.key === 'Escape') finish(false);
+      });
+      input.addEventListener('blur', function () { finish(true); });
+      input.addEventListener('click', function (event) { event.stopPropagation(); });
+      input.addEventListener('dblclick', function (event) { event.stopPropagation(); });
+    }
+
+    function removeFolder(folder) {
+      ask({
+        title: 'Remove the folder "' + folder.name + '"?',
+        message: folder.containers.length ? 'Its ' + folder.containers.length + ' container' + (folder.containers.length === 1 ? '' : 's') + ' go back to the top level. No container is removed or stopped.' : 'It is empty.',
+        confirmLabel: 'Remove folder',
+        danger: true,
+      }).then(function (ok) {
+        if (!ok) return;
+        groups = groups.filter(function (group) { return group !== folder; });
+        if (place === folder.name) go(null);
+        selected = new Set();
+        saveGroups();
+      });
+    }
+
+    function changeIcon(folder) {
+      if (typeof window.cabinPickGroupIcon !== 'function') return;
+      window.cabinPickGroupIcon(folder, 'docker').then(function (icon) {
+        if (icon === null) return;
+        if (icon) folder.icon = icon; else delete folder.icon;
+        saveGroups();
+      });
+    }
+
+    // ---- Actions on containers --------------------------------------------------------------
+    function findContainer(name) {
+      return containers.find(function (ct) { return ct.name === name; }) || null;
+    }
+
+    function control(ct, action) {
+      busy.set(ct.name, action);
+      draw();
+      if (typeof window.eventControl === 'function') window.eventControl({ action: action, container: ct.id }, 'loadlist');
+    }
+
+    /** One action on several containers, one after another, then the list reloads. */
+    function controlMany(list, action) {
+      const todo = list.filter(function (ct) {
+        if (action === 'start') return !ct.started;
+        if (action === 'stop') return ct.started;
+        if (action === 'restart') return ct.started;
+        return true;
+      });
+      if (!todo.length || !window.jQuery) return;
+      todo.forEach(function (ct) { busy.set(ct.name, action); });
+      draw();
+      todo.reduce(function (chain, ct) {
+        return chain.then(function () {
+          return new Promise(function (resolve) {
+            window.jQuery.post(EVENTS_URL, { action: action, container: ct.id }).always(resolve);
+          });
+        });
+      }, Promise.resolve()).then(function () {
+        if (typeof window.loadlist === 'function') window.loadlist();
+      });
+    }
+
+    function open(ct) {
+      if (!ct) return;
+      if (ct.started && !ct.paused && ct.webui) window.open(ct.webui, '_blank', 'noopener');
+      else if (!ct.started) control(ct, 'start');
+      else if (ct.paused) control(ct, 'resume');
+    }
+
+    // ---- Menus ------------------------------------------------------------------------------
+    let menu = null;
+    function closeMenu() {
+      if (menu) menu.remove();
+      menu = null;
+    }
+
+    /**
+     * A Finder-style menu at x, y. Items: { label, icon, action, href, danger, disabled, items }
+     * or 'divider'. An item with items opens a submenu beside it.
+     */
+    function showMenu(items, x, y, parent) {
+      if (!parent) closeMenu();
+      const box = el('div', 'cabin-dk-menu');
+      box.setAttribute('role', 'menu');
+      items.filter(Boolean).forEach(function (item, index, all) {
+        if (item === 'divider') {
+          if (index && index < all.length - 1 && all[index - 1] !== 'divider') box.append(el('div', 'cabin-dk-menu-sep'));
+          return;
+        }
+        const entry = el(item.href ? 'a' : 'button', 'cabin-dk-menu-item' + (item.danger ? ' cabin-danger' : '') + (item.items ? ' cabin-has-sub' : ''));
+        entry.setAttribute('role', 'menuitem');
+        if (item.href) {
+          entry.href = item.href;
+          entry.target = '_blank';
+          entry.rel = 'noopener';
+        } else {
+          entry.type = 'button';
+        }
+        if (item.disabled) entry.disabled = true;
+        const icon = el('i', 'fa fa-fw ' + (item.icon || ''));
+        entry.append(icon, el('span', '', item.label));
+        if (item.items) {
+          entry.append(el('i', 'fa fa-angle-right cabin-dk-sub-arrow'));
+          let sub = null;
+          const openSub = function () {
+            box.querySelectorAll(':scope > .cabin-dk-menu').forEach(function (other) { other.remove(); });
+            const rect = entry.getBoundingClientRect();
+            sub = showMenu(item.items, rect.right - 4, rect.top - 6, box);
+          };
+          entry.addEventListener('mouseenter', openSub);
+          entry.addEventListener('click', function (event) { event.stopPropagation(); openSub(); });
+        } else {
+          entry.addEventListener('mouseenter', function () {
+            box.querySelectorAll(':scope > .cabin-dk-menu').forEach(function (other) { other.remove(); });
+          });
+          entry.addEventListener('click', function (event) {
+            event.stopPropagation();
+            if (!item.href) event.preventDefault();
+            closeMenu();
+            if (item.action) item.action();
+          });
+        }
+        box.append(entry);
+      });
+      (parent || document.body).append(box);
+      if (parent) {
+        box.classList.add('cabin-dk-submenu');
+      } else {
+        menu = box;
+      }
+      // Kept inside the window.
+      const width = box.offsetWidth;
+      const height = box.offsetHeight;
+      let left = x;
+      let top = y;
+      if (left + width > window.innerWidth - 8) left = parent ? x - width - parent.offsetWidth + 8 : window.innerWidth - width - 8;
+      if (top + height > window.innerHeight - 8) top = Math.max(8, window.innerHeight - height - 8);
+      if (parent) {
+        const base = parent.getBoundingClientRect();
+        box.style.left = (left - base.left) + 'px';
+        box.style.top = (top - base.top) + 'px';
+      } else {
+        box.style.left = Math.max(8, left) + 'px';
+        box.style.top = Math.max(8, top) + 'px';
+        const first = box.querySelector('.cabin-dk-menu-item:not([disabled])');
+        if (first && !coarse.matches) first.focus({ preventScroll: true });
+      }
+      return box;
+    }
+    document.addEventListener('click', closeMenu);
+    document.addEventListener('scroll', closeMenu, true);
+    window.addEventListener('resize', closeMenu);
+
+    function moveItems(names) {
+      const current = names.length === 1 ? folderOf(names[0]) : null;
+      const items = groups.map(function (group) {
+        return { label: group.name, icon: group === current ? 'fa-check' : 'fa-folder-o', disabled: group === current, action: function () { move(names, group); } };
+      });
+      if (items.length) items.push('divider');
+      items.push({ label: names.length > 1 ? 'New Folder with ' + names.length + ' Items' : 'New Folder with This', icon: 'fa-plus', action: function () { newFolder(names); } });
+      if (names.some(folderOf)) items.push({ label: 'Out of Folder', icon: 'fa-level-up', action: function () { move(names, null); } });
+      return items;
+    }
+
+    function containerMenu(ct) {
+      const up = ct.started && !ct.paused;
+      return [
+        up && ct.webui ? { label: 'Open WebUI', icon: 'fa-globe', action: function () { window.open(ct.webui, '_blank', 'noopener'); } } : null,
+        up && ct.tswebui ? { label: 'Open Tailscale WebUI', icon: 'fa-globe', action: function () { window.open(ct.tswebui, '_blank', 'noopener'); } } : null,
+        up && typeof window.openTerminal === 'function' ? { label: 'Console', icon: 'fa-terminal', action: function () { window.openTerminal('docker', ct.name, ct.shell); } } : null,
+        'divider',
+        ct.update === 1 && typeof window.updateContainer === 'function' ? { label: 'Update', icon: 'fa-cloud-download', action: function () { window.updateContainer(ct.name); } } : null,
+        'divider',
+        !ct.started ? { label: 'Start', icon: 'fa-play', action: function () { control(ct, 'start'); } } : null,
+        ct.started && ct.paused ? { label: 'Resume', icon: 'fa-play', action: function () { control(ct, 'resume'); } } : null,
+        up ? { label: 'Stop', icon: 'fa-stop', action: function () { control(ct, 'stop'); } } : null,
+        up ? { label: 'Pause', icon: 'fa-pause', action: function () { control(ct, 'pause'); } } : null,
+        ct.started ? { label: 'Restart', icon: 'fa-refresh', action: function () { control(ct, 'restart'); } } : null,
+        'divider',
+        typeof window.openTerminal === 'function' ? { label: 'Logs', icon: 'fa-navicon', action: function () { window.openTerminal('docker', ct.name, '.log'); } } : null,
+        ct.template && !ct.stack && typeof window.editContainer === 'function' ? { label: 'Edit', icon: 'fa-wrench', action: function () { window.editContainer(ct.name, ct.template); } } : null,
+        { label: 'Move to', icon: 'fa-folder-o', items: moveItems([ct.name]) },
+        'divider',
+        ct.readme ? { label: 'Read Me First', icon: 'fa-book', href: ct.readme } : null,
+        ct.project ? { label: 'Project Page', icon: 'fa-life-ring', href: ct.project } : null,
+        ct.support ? { label: 'Support', icon: 'fa-question', href: ct.support } : null,
+        ct.registry ? { label: 'More Info', icon: 'fa-info-circle', href: ct.registry } : null,
+        'divider',
+        typeof window.rmContainer === 'function' ? { label: 'Remove…', icon: 'fa-trash', danger: true, action: function () { window.rmContainer(ct.name, ct.imageId, ct.id); } } : null,
+      ];
+    }
+
+    function manyMenu(list) {
+      const names = list.map(function (ct) { return ct.name; });
+      const n = list.length;
+      return [
+        { label: 'Start ' + n + ' Containers', icon: 'fa-play', disabled: list.every(function (ct) { return ct.started; }), action: function () { controlMany(list, 'start'); } },
+        { label: 'Stop ' + n + ' Containers', icon: 'fa-stop', disabled: !list.some(function (ct) { return ct.started; }), action: function () { controlMany(list, 'stop'); } },
+        { label: 'Restart ' + n + ' Containers', icon: 'fa-refresh', disabled: !list.some(function (ct) { return ct.started; }), action: function () { controlMany(list, 'restart'); } },
+        'divider',
+        { label: 'New Folder with ' + n + ' Items', icon: 'fa-plus', action: function () { newFolder(names); } },
+        { label: 'Move to', icon: 'fa-folder-o', items: moveItems(names) },
+      ];
+    }
+
+    function folderMenu(folder) {
+      const members = folder.containers.map(findContainer).filter(Boolean);
+      return [
+        { label: 'Open', icon: 'fa-folder-open-o', action: function () { go(folder.name); } },
+        'divider',
+        { label: 'Start All', icon: 'fa-play', disabled: !members.some(function (ct) { return !ct.started; }), action: function () { controlMany(members, 'start'); } },
+        { label: 'Stop All', icon: 'fa-stop', disabled: !members.some(function (ct) { return ct.started; }), action: function () { controlMany(members, 'stop'); } },
+        { label: 'Restart All', icon: 'fa-refresh', disabled: !members.some(function (ct) { return ct.started; }), action: function () { controlMany(members, 'restart'); } },
+        'divider',
+        { label: 'Rename', icon: 'fa-pencil', action: function () { if (place) go(null); setTimeout(function () { rename(folder); }); } },
+        typeof window.cabinPickGroupIcon === 'function' ? { label: 'Change Icon…', icon: 'fa-picture-o', action: function () { changeIcon(folder); } } : null,
+        { label: 'Move Up', icon: 'fa-arrow-left', disabled: groups.indexOf(folder) === 0, action: function () { reorder(folder, -1); } },
+        { label: 'Move Down', icon: 'fa-arrow-right', disabled: groups.indexOf(folder) === groups.length - 1, action: function () { reorder(folder, 1); } },
+        'divider',
+        { label: 'Remove Folder…', icon: 'fa-trash', danger: true, action: function () { removeFolder(folder); } },
+      ];
+    }
+
+    function reorder(folder, step) {
+      const from = groups.indexOf(folder);
+      const to = from + step;
+      if (from < 0 || to < 0 || to >= groups.length) return;
+      groups.splice(to, 0, groups.splice(from, 1)[0]);
+      saveGroups();
+    }
+
+    /** The ⋯ button: the whole tab, or the open folder. */
+    function moreMenu() {
+      const folder = place ? folderNamed(place) : null;
+      const shown = folder ? folder.containers.map(findContainer).filter(Boolean) : containers;
+      const updates = containers.filter(function (ct) { return ct.update === 1; });
+      const items = [
+        { label: folder ? 'Start All in Folder' : 'Start All', icon: 'fa-play', action: function () { if (folder) controlMany(shown, 'start'); else if (window.startAll) window.startAll(); } },
+        { label: folder ? 'Stop All in Folder' : 'Stop All', icon: 'fa-stop', action: function () { if (folder) controlMany(shown, 'stop'); else if (window.stopAll) window.stopAll(); } },
+        folder ? { label: 'Restart All in Folder', icon: 'fa-refresh', action: function () { controlMany(shown, 'restart'); } } : null,
+        'divider',
+        typeof window.checkAll === 'function' ? { label: 'Check for Updates', icon: 'fa-cloud', action: function () { window.checkAll(); } } : null,
+        typeof window.updateAll === 'function' && updates.length ? { label: 'Update All (' + updates.length + ')', icon: 'fa-cloud-download', action: function () { window.updateAll(); } } : null,
+        'divider',
+        typeof window.addContainer === 'function' ? { label: 'Add Container', icon: 'fa-plus', action: function () { window.addContainer(); } } : null,
+        folder ? 'divider' : null,
+        folder ? { label: 'Rename Folder', icon: 'fa-pencil', action: function () { go(null); setTimeout(function () { rename(folder); }); } } : null,
+        folder ? { label: 'Remove Folder…', icon: 'fa-trash', danger: true, action: function () { removeFolder(folder); } } : null,
+      ];
+      const rect = moreButton.getBoundingClientRect();
+      showMenu(items, rect.left, rect.bottom + 6);
+    }
+    moreButton.addEventListener('click', function (event) { event.stopPropagation(); moreMenu(); });
+    newFolderButton.addEventListener('click', function (event) {
+      event.stopPropagation();
+      const names = selectedContainers().map(function (ct) { return ct.name; });
+      newFolder(place ? [] : names);
+    });
+
+    // ---- Where we are -----------------------------------------------------------------------
+    function go(target, fromHistory) {
+      if (target && !folderNamed(target)) target = null;
+      if (target === place) return;
+      if (!fromHistory) {
+        past.push(place);
+        ahead.length = 0;
+      }
+      place = target;
+      try { sessionStorage.setItem(PLACE_KEY, place || ''); } catch (error) { /* storage blocked */ }
+      selected = new Set();
+      draw();
+      grid.focus({ preventScroll: true });
+    }
+    backButton.addEventListener('click', function () {
+      if (!past.length) return;
+      ahead.push(place);
+      go(past.pop(), true);
+    });
+    forwardButton.addEventListener('click', function () {
+      if (!ahead.length) return;
+      past.push(place);
+      go(ahead.pop(), true);
+    });
+
+    // ---- Selection --------------------------------------------------------------------------
+    function selectedContainers() {
+      return Array.from(selected).filter(function (key) { return key.startsWith('c:'); })
+        .map(function (key) { return findContainer(key.slice(2)); }).filter(Boolean);
+    }
+
+    function paintSelection() {
+      grid.querySelectorAll('.cabin-dk-item').forEach(function (tile) {
+        const on = selected.has(tile.dataset.key);
+        tile.classList.toggle('cabin-on', on);
+        tile.setAttribute('aria-selected', String(on));
+      });
+      newFolderButton.title = !place && selectedContainers().length ? 'New folder with the selected containers' : 'New folder';
+    }
+
+    function clickSelect(key, event) {
+      const tiles = Array.from(grid.querySelectorAll('.cabin-dk-item'));
+      if (event.shiftKey && lastClicked) {
+        const keys = tiles.map(function (tile) { return tile.dataset.key; });
+        const a = keys.indexOf(lastClicked);
+        const b = keys.indexOf(key);
+        if (a >= 0 && b >= 0) {
+          keys.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(function (one) { selected.add(one); });
+        }
+      } else if (event.metaKey || event.ctrlKey) {
+        if (selected.has(key)) selected.delete(key); else selected.add(key);
+        lastClicked = key;
+      } else {
+        selected = new Set([key]);
+        lastClicked = key;
+      }
+      paintSelection();
+    }
+
+    // ---- Drawing ----------------------------------------------------------------------------
+    function containerTile(ct, note) {
+      const key = 'c:' + ct.name;
+      const tile = el('div', 'cabin-dk-item cabin-dk-app' + (ct.started ? (ct.paused ? ' cabin-paused' : ' cabin-running') : ' cabin-stopped'));
+      tile.dataset.key = key;
+      tile.setAttribute('role', 'option');
+      tile.tabIndex = -1;
+      tile.draggable = true;
+      tile.title = ct.name + ' — ' + (busy.has(ct.name) ? busy.get(ct.name) + '…' : ct.started ? (ct.paused ? 'paused' : 'running') : 'stopped') + (ct.update === 1 ? ' · update ready' : '');
+      const icon = el('span', 'cabin-dk-icon');
+      if (ct.icon) {
+        const image = el('img');
+        image.alt = '';
+        image.draggable = false;
+        image.loading = 'lazy';
+        image.src = ct.icon;
+        image.addEventListener('error', function () { image.replaceWith(el('i', 'fa fa-cube cabin-dk-noicon')); }, { once: true });
+        icon.append(image);
+      } else {
+        icon.append(el('i', 'fa fa-cube cabin-dk-noicon'));
+      }
+      if (ct.update === 1) {
+        const badge = el('span', 'cabin-dk-badge');
+        badge.title = 'Update ready';
+        icon.append(badge);
+      }
+      if (busy.has(ct.name)) icon.append(el('span', 'cabin-dk-spin'));
+      const name = el('span', 'cabin-dk-name');
+      name.append(el('i', 'cabin-dk-dot'), document.createTextNode(ct.name));
+      tile.append(icon, name);
+      if (note) tile.append(el('span', 'cabin-dk-meta', note));
+      return tile;
+    }
+
+    function folderTile(folder) {
+      const key = 'f:' + folder.name;
+      const members = folder.containers.map(findContainer).filter(Boolean);
+      const running = members.filter(function (ct) { return ct.started && !ct.paused; }).length;
+      const tile = el('div', 'cabin-dk-item cabin-dk-folder');
+      tile.dataset.key = key;
+      tile.dataset.folder = folder.name;
+      tile.setAttribute('role', 'option');
+      tile.tabIndex = -1;
+      tile.draggable = true;
+      tile.title = folder.name + ' — ' + members.length + ' item' + (members.length === 1 ? '' : 's') + ', ' + running + ' running';
+      const icon = el('span', 'cabin-dk-icon');
+      icon.innerHTML = FOLDER;
+      const emblem = groupIcon(folder.icon);
+      if (emblem) {
+        const slot = el('span', 'cabin-dk-emblem' + (emblem.tagName === 'IMG' ? ' cabin-image' : ''));
+        slot.append(emblem);
+        icon.append(slot);
+      }
+      if (members.some(function (ct) { return ct.update === 1; })) icon.append(el('span', 'cabin-dk-badge'));
+      const name = el('span', 'cabin-dk-name', folder.name);
+      const meta = el('span', 'cabin-dk-meta', members.length ? running + ' of ' + members.length + ' running' : 'Empty');
+      tile.append(icon, name, meta);
+      return tile;
+    }
+
+    function drawPath() {
+      path.textContent = '';
+      const top = el('button', 'cabin-dk-crumb' + (place ? '' : ' cabin-here'), 'Docker');
+      top.type = 'button';
+      top.dataset.drop = 'top';
+      top.addEventListener('click', function () { go(null); });
+      path.append(top);
+      if (place) {
+        path.append(el('i', 'fa fa-angle-right cabin-dk-crumb-sep'));
+        const here = el('span', 'cabin-dk-crumb cabin-here', place);
+        path.append(here);
+      }
+      backButton.disabled = !past.length;
+      forwardButton.disabled = !ahead.length;
+    }
+
+    function draw() {
+      if (renaming || dragging) return;
+      closeMenu();
+      drawPath();
+      const scroll = grid.scrollTop;
+      grid.textContent = '';
+      let shown = 0;
+      let running = 0;
+      const sortByName = function (a, b) { return a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }); };
+      if (query) {
+        const q = query.toLowerCase();
+        containers.filter(function (ct) { return ct.name.toLowerCase().includes(q); }).sort(sortByName).forEach(function (ct) {
+          const folder = folderOf(ct.name);
+          grid.append(containerTile(ct, folder ? folder.name : ''));
+          shown++;
+          if (ct.started && !ct.paused) running++;
+        });
+        if (!shown) grid.append(el('p', 'cabin-dk-empty', 'No container matches “' + query + '”.'));
+      } else if (place) {
+        const folder = folderNamed(place);
+        const members = folder ? folder.containers.map(findContainer).filter(Boolean).sort(sortByName) : [];
+        members.forEach(function (ct) {
+          grid.append(containerTile(ct));
+          shown++;
+          if (ct.started && !ct.paused) running++;
+        });
+        if (!members.length) grid.append(el('p', 'cabin-dk-empty', 'This folder is empty. Drag containers onto it, or right-click one and choose Move to.'));
+      } else {
+        groups.forEach(function (folder) { grid.append(folderTile(folder)); shown++; });
+        containers.filter(function (ct) { return !folderOf(ct.name); }).sort(sortByName).forEach(function (ct) {
+          grid.append(containerTile(ct));
+          shown++;
+        });
+        running = containers.filter(function (ct) { return ct.started && !ct.paused; }).length;
+        if (!containers.length && !groups.length && list.textContent.trim()) grid.append(el('p', 'cabin-dk-empty', list.textContent.trim()));
+      }
+      const total = query || place ? shown : containers.length;
+      statusText.textContent = (query || place ? shown + (shown === 1 ? ' item' : ' items') : total + (total === 1 ? ' container' : ' containers') + (groups.length ? ', ' + groups.length + (groups.length === 1 ? ' folder' : ' folders') : ''))
+        + ' · ' + running + ' running';
+      // Drop selections that are gone.
+      const keys = new Set(Array.from(grid.querySelectorAll('.cabin-dk-item')).map(function (tile) { return tile.dataset.key; }));
+      selected = new Set(Array.from(selected).filter(function (key) { return keys.has(key); }));
+      paintSelection();
+      grid.scrollTop = scroll;
+    }
+
+    // ---- Mouse, keyboard and touch on the grid ----------------------------------------------
+    function tileOf(event) {
+      return event.target.closest && event.target.closest('.cabin-dk-item');
+    }
+
+    grid.addEventListener('click', function (event) {
+      const tile = tileOf(event);
+      event.stopPropagation();
+      closeMenu();
+      if (!tile) {
+        selected = new Set();
+        paintSelection();
+        return;
+      }
+      // On a touch screen a tap opens, as there is no double-click: a folder opens, an app shows
+      // its menu.
+      if (coarse.matches) {
+        if (tile.dataset.folder) { go(tile.dataset.folder); return; }
+        selected = new Set([tile.dataset.key]);
+        paintSelection();
+        const ct = findContainer(tile.dataset.key.slice(2));
+        const rect = tile.getBoundingClientRect();
+        if (ct) showMenu(containerMenu(ct), rect.left + rect.width / 2, rect.top + rect.height / 2);
+        return;
+      }
+      clickSelect(tile.dataset.key, event);
+    });
+
+    grid.addEventListener('dblclick', function (event) {
+      const tile = tileOf(event);
+      if (!tile) return;
+      if (tile.dataset.folder) go(tile.dataset.folder);
+      else open(findContainer(tile.dataset.key.slice(2)));
+    });
+
+    grid.addEventListener('contextmenu', function (event) {
+      const tile = tileOf(event);
+      event.preventDefault();
+      event.stopPropagation();
+      if (!tile) {
+        showMenu([
+          { label: 'New Folder', icon: 'fa-plus', action: function () { newFolder([]); } },
+          'divider',
+          { label: 'Icons smaller', icon: 'fa-search-minus', action: function () { size.value = String(Math.max(48, Number(size.value) - 12)); size.dispatchEvent(new Event('input')); } },
+          { label: 'Icons bigger', icon: 'fa-search-plus', action: function () { size.value = String(Math.min(112, Number(size.value) + 12)); size.dispatchEvent(new Event('input')); } },
+        ], event.clientX, event.clientY);
+        return;
+      }
+      if (!selected.has(tile.dataset.key)) {
+        selected = new Set([tile.dataset.key]);
+        lastClicked = tile.dataset.key;
+        paintSelection();
+      }
+      if (tile.dataset.folder) {
+        const folder = folderNamed(tile.dataset.folder);
+        if (folder) showMenu(folderMenu(folder), event.clientX, event.clientY);
+        return;
+      }
+      const chosen = selectedContainers();
+      if (chosen.length > 1) showMenu(manyMenu(chosen), event.clientX, event.clientY);
+      else showMenu(containerMenu(findContainer(tile.dataset.key.slice(2))), event.clientX, event.clientY);
+    });
+
+    grid.addEventListener('keydown', function (event) {
+      if (event.target !== grid) return;
+      const tiles = Array.from(grid.querySelectorAll('.cabin-dk-item'));
+      const keys = tiles.map(function (tile) { return tile.dataset.key; });
+      const current = keys.indexOf(lastClicked);
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {
+        event.preventDefault();
+        selected = new Set(keys);
+        paintSelection();
+      } else if (event.key === 'Escape') {
+        selected = new Set();
+        paintSelection();
+      } else if (event.key === 'Enter' && selected.size === 1) {
+        const key = Array.from(selected)[0];
+        if (key.startsWith('f:')) go(key.slice(2)); else open(findContainer(key.slice(2)));
+      } else if ((event.key === 'Backspace' || ((event.metaKey || event.ctrlKey) && event.key === 'ArrowUp')) && place) {
+        event.preventDefault();
+        go(null);
+      } else if (/^Arrow(Left|Right|Up|Down)$/.test(event.key) && keys.length) {
+        event.preventDefault();
+        let next = current < 0 ? 0 : current;
+        if (current >= 0) {
+          const columns = Math.max(1, Math.round(grid.clientWidth / (tiles[0].offsetWidth || 1)));
+          const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }[event.key];
+          next = Math.min(keys.length - 1, Math.max(0, current + step));
+        }
+        lastClicked = keys[next];
+        selected = new Set([keys[next]]);
+        paintSelection();
+        tiles[next].scrollIntoView({ block: 'nearest' });
+      }
+    });
+
+    // ---- Drag and drop: containers onto folders, or onto "Docker" in the path ---------------
+    grid.addEventListener('dragstart', function (event) {
+      const tile = tileOf(event);
+      if (!tile) return;
+      if (tile.dataset.folder) {
+        dragging = { folder: tile.dataset.folder };
+      } else {
+        if (!selected.has(tile.dataset.key)) {
+          selected = new Set([tile.dataset.key]);
+          paintSelection();
+        }
+        dragging = { names: selectedContainers().map(function (ct) { return ct.name; }) };
+      }
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', tile.dataset.key);
+      wrap.classList.add('cabin-dragging');
+    });
+
+    function dropTarget(event) {
+      const target = event.target.closest && event.target.closest('.cabin-dk-folder, [data-drop="top"]');
+      if (!target || !dragging) return null;
+      if (dragging.folder) {
+        // A folder dragged onto another folder: put it before that one.
+        return target.dataset.folder && target.dataset.folder !== dragging.folder ? target : null;
+      }
+      if (target.dataset.drop === 'top') return place ? target : null;
+      return target;
+    }
+
+    function clearDrop() {
+      wrap.querySelectorAll('.cabin-drop').forEach(function (node) { node.classList.remove('cabin-drop'); });
+    }
+
+    wrap.addEventListener('dragover', function (event) {
+      const target = dropTarget(event);
+      clearDrop();
+      if (!target) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      target.classList.add('cabin-drop');
+    });
+    wrap.addEventListener('dragleave', function (event) {
+      if (!wrap.contains(event.relatedTarget)) clearDrop();
+    });
+    wrap.addEventListener('drop', function (event) {
+      const target = dropTarget(event);
+      const drag = dragging;
+      clearDrop();
+      dragging = null;
+      wrap.classList.remove('cabin-dragging');
+      if (!target || !drag) { draw(); return; }
+      event.preventDefault();
+      if (drag.folder) {
+        const from = groups.findIndex(function (group) { return group.name === drag.folder; });
+        const moving = groups.splice(from, 1)[0];
+        const to = groups.findIndex(function (group) { return group.name === target.dataset.folder; });
+        groups.splice(to, 0, moving);
+        saveGroups();
+      } else if (target.dataset.drop === 'top') {
+        move(drag.names, null);
+      } else {
+        move(drag.names, folderNamed(target.dataset.folder));
+      }
+    });
+    wrap.addEventListener('dragend', function () {
+      clearDrop();
+      wrap.classList.remove('cabin-dragging');
+      if (dragging) {
+        dragging = null;
+        draw();
+      }
+    });
+
+    // ---- Search -----------------------------------------------------------------------------
+    searchInput.addEventListener('input', function () {
+      query = searchInput.value.trim();
+      selected = new Set();
+      draw();
+    });
+    searchInput.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') {
+        searchInput.value = '';
+        query = '';
+        draw();
+        grid.focus();
+      }
+    });
+
+    // ---- Following Unraid's list ------------------------------------------------------------
+    let pending = 0;
+    function reread() {
+      cancelAnimationFrame(pending);
+      pending = requestAnimationFrame(function () {
+        const fresh = readContainers(list);
+        // A reloaded list ends what was happening to the containers in it.
+        busy.clear();
+        containers = fresh;
+        draw();
+      });
+    }
+    new MutationObserver(reread).observe(list, { childList: true });
+
+    try { place = sessionStorage.getItem(PLACE_KEY) || null; } catch (error) { place = null; }
+    if (place && !folderNamed(place)) place = null;
+    reread();
+  }
+
+  function boot() {
+    // After Cabin's own Docker-tab script has set up its list (it runs on the same event).
+    setTimeout(start, 0);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-log.js <<'CABIN_PLUGIN_EOF'
 /*
  * Cabin: highlighting inside the lines of Unraid's log viewer (Tools → System Log and the disk
@@ -7276,6 +8278,10 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/enhance.js <<'CABIN_PLUGIN_EOF'
       if (input) input.select();
     });
   }
+
+  // The Docker tab's Finder view (cabin-docker.js) uses the same dialogs and icon picker.
+  window.cabinModal = modal;
+  window.cabinPickGroupIcon = pickGroupIcon;
 
   /**
    * "Tower/DisplaySettings" in the page title gives the server name and the page name.
@@ -14206,6 +15212,574 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
 
 :root:is(.Theme--black, .Theme--white) body:has(.sidenavShow) .sidenav {
     padding-top: 8rem !important;
+}
+
+/* ==========================================================================
+   Docker: Finder-style icons and folders (scripts/cabin-docker.js). Containers are app icons,
+   Cabin's groups are folders that open in place. The list (Cabin's or Unraid's) is hidden in
+   icon view and keeps working underneath.
+   ========================================================================== */
+.cabin-dk {
+    display: none;
+}
+
+:root:is(.Theme--black, .Theme--white) {
+    & .cabin-dk {
+        --dk-icon: 72px;
+        display: block;
+        margin: 0 0 1.6rem;
+        border: 1px solid var(--tp-border);
+        border-radius: 18px;
+        background: var(--tp-elevated);
+        box-shadow: var(--tp-shadow-sm);
+        overflow: hidden;
+    }
+
+    /* In list view only the view switch and the path stay, above Cabin's own toolbar. */
+    &:not(.cabin-dk-icons) .cabin-dk {
+        border: 0;
+        background: transparent;
+        box-shadow: none;
+        overflow: visible;
+
+        & :is(.cabin-dk-nav, .cabin-dk-tools, .cabin-dk-search, .cabin-dk-grid, .cabin-dk-status) {
+            display: none;
+        }
+
+        & .cabin-dk-bar {
+            padding: 0 0 1rem;
+            border: 0;
+            background: transparent;
+        }
+    }
+
+    &.cabin-dk-icons :is(.cabin-dk-table, .tp-toolbar:has(+ .cabin-dk), .cabin-dk ~ .tp-toolbar, .tp-toolbar:has(~ .cabin-dk-table)) {
+        display: none !important;
+    }
+
+    & .cabin-dk-bar {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        padding: 1rem 1.2rem;
+        border-bottom: 1px solid var(--tp-border);
+        background: color-mix(in srgb, var(--tp-subtle) 55%, var(--tp-elevated));
+    }
+
+    & :is(.cabin-dk-nav, .cabin-dk-seg, .cabin-dk-tools) {
+        display: inline-flex;
+        flex: none;
+        padding: 0.3rem;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--tp-text) 7%, transparent);
+    }
+
+    & :is(.cabin-dk-nav, .cabin-dk-seg, .cabin-dk-tools) button {
+        display: grid;
+        place-items: center;
+        width: 3.4rem;
+        min-width: 0;
+        height: 2.8rem;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 999px;
+        color: var(--tp-text);
+        background: transparent;
+        box-shadow: none;
+        cursor: pointer;
+        transition: background-color 0.15s;
+    }
+
+    & :is(.cabin-dk-nav, .cabin-dk-tools) button:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--tp-text) 9%, transparent);
+    }
+
+    & .cabin-dk-nav button:disabled {
+        color: var(--tp-muted);
+        opacity: 0.45;
+        cursor: default;
+    }
+
+    & .cabin-dk-seg button {
+        color: var(--tp-muted);
+    }
+
+    & .cabin-dk-seg button[aria-pressed="true"] {
+        color: var(--tp-text);
+        background: var(--tp-elevated);
+        box-shadow: 0 1px 4px rgb(0 0 0 / 0.16);
+    }
+
+    &.Theme--black .cabin-dk-seg button[aria-pressed="true"] {
+        background: color-mix(in srgb, var(--tp-text) 18%, var(--tp-elevated));
+    }
+
+    & :is(.cabin-dk-bar, .cabin-dk-search) svg {
+        width: 1.7rem;
+        height: 1.7rem;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    & .cabin-dk-tools svg circle {
+        fill: currentColor;
+        stroke: none;
+    }
+
+    & .cabin-dk-path {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        gap: 0.4rem;
+        min-width: 0;
+        font: 600 1.6rem/1.2 var(--tp-font-heading);
+    }
+
+    & .cabin-dk-crumb {
+        min-width: 0;
+        margin: 0;
+        padding: 0.4rem 0.7rem;
+        overflow: hidden;
+        border: 0;
+        border-radius: 8px;
+        color: var(--tp-muted);
+        background: transparent;
+        box-shadow: none;
+        font: inherit;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        cursor: pointer;
+    }
+
+    & .cabin-dk-crumb.cabin-here {
+        color: var(--tp-text);
+        cursor: default;
+    }
+
+    & button.cabin-dk-crumb:not(.cabin-here):hover {
+        color: var(--tp-text);
+        background: color-mix(in srgb, var(--tp-text) 7%, transparent);
+    }
+
+    & .cabin-dk-crumb-sep {
+        color: var(--tp-muted);
+        font-size: 1.4rem;
+    }
+
+    & .cabin-dk-search {
+        display: flex;
+        flex: 0 1 22rem;
+        align-items: center;
+        gap: 0.6rem;
+        height: 3.4rem;
+        margin: 0;
+        padding: 0 1.1rem;
+        border-radius: 999px;
+        color: var(--tp-muted);
+        background: color-mix(in srgb, var(--tp-text) 7%, transparent);
+    }
+
+    & .cabin-dk-search input {
+        flex: 1;
+        min-width: 0;
+        height: auto;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        color: var(--tp-text);
+        background: transparent;
+        box-shadow: none;
+        font-size: 1.4rem;
+    }
+
+    & .cabin-dk-search input:focus {
+        outline: none;
+        background: transparent;
+    }
+
+    /* The icons, in Finder's grid. */
+    & .cabin-dk-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(calc(var(--dk-icon) + 6rem), 1fr));
+        align-content: start;
+        gap: 1.4rem 0.6rem;
+        min-height: 24rem;
+        padding: 2.4rem 1.6rem 3rem;
+        outline: none;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+
+    & .cabin-dk-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.4rem;
+        min-width: 0;
+        padding: 0.6rem 0.4rem;
+        border-radius: 12px;
+        outline: none;
+        cursor: default;
+    }
+
+    & .cabin-dk-icon {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: calc(var(--dk-icon) + 1.2rem);
+        height: calc(var(--dk-icon) + 1.2rem);
+        padding: 0.6rem;
+        border-radius: 14px;
+        transition: background-color 0.12s, transform 0.18s ease;
+    }
+
+    & .cabin-dk-app .cabin-dk-icon img {
+        display: block;
+        width: var(--dk-icon);
+        height: var(--dk-icon);
+        object-fit: contain;
+        border-radius: 22%;
+        filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.18));
+        pointer-events: none;
+    }
+
+    & .cabin-dk-noicon {
+        display: grid;
+        place-items: center;
+        width: var(--dk-icon);
+        height: var(--dk-icon);
+        border-radius: 22%;
+        color: var(--tp-muted);
+        background: var(--tp-subtle);
+        font-size: calc(var(--dk-icon) * 0.45);
+    }
+
+    & .cabin-dk-app.cabin-stopped .cabin-dk-icon img,
+    & .cabin-dk-app.cabin-stopped .cabin-dk-noicon {
+        filter: grayscale(0.85) drop-shadow(0 2px 3px rgb(0 0 0 / 0.12));
+        opacity: 0.55;
+    }
+
+    & .cabin-dk-folder .cabin-dk-icon svg {
+        display: block;
+        width: calc(var(--dk-icon) * 1.08);
+        height: calc(var(--dk-icon) * 0.88);
+        overflow: visible;
+    }
+
+    & .cabin-dk-folder .cabin-fd-back {
+        fill: var(--cabin-folder-back, #5aa7f0);
+    }
+
+    & .cabin-dk-folder .cabin-fd-front {
+        fill: var(--cabin-folder-front, #7cc0fb);
+        filter: drop-shadow(0 -1px 0 rgb(0 0 0 / 0.06));
+    }
+
+    & .cabin-dk-folder .cabin-fd-shine {
+        fill: none;
+        stroke: var(--cabin-folder-shine, rgb(255 255 255 / 0.45));
+        stroke-width: 1.2;
+    }
+
+    /* A folder's own icon, pressed into its front like macOS folder emblems. */
+    & .cabin-dk-emblem {
+        position: absolute;
+        left: 50%;
+        top: 58%;
+        display: grid;
+        place-items: center;
+        width: calc(var(--dk-icon) * 0.4);
+        height: calc(var(--dk-icon) * 0.4);
+        transform: translate(-50%, -50%);
+        color: color-mix(in srgb, var(--cabin-folder-back, #5aa7f0) 55%, #0b3a6b);
+        font-size: calc(var(--dk-icon) * 0.3);
+        opacity: 0.85;
+        pointer-events: none;
+    }
+
+    & .cabin-dk-emblem img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        border-radius: 22%;
+    }
+
+    & .cabin-dk-name {
+        display: -webkit-box;
+        max-width: 100%;
+        padding: 0.1rem 0.6rem;
+        overflow: hidden;
+        border-radius: 6px;
+        color: var(--tp-text);
+        font-size: 1.35rem;
+        font-weight: 500;
+        line-height: 1.3;
+        text-align: center;
+        word-break: break-word;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+    }
+
+    & .cabin-dk-meta {
+        max-width: 100%;
+        overflow: hidden;
+        color: var(--tp-muted);
+        font-size: 1.15rem;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    /* Running: a small green dot before the name; paused amber; stopped none. */
+    & .cabin-dk-dot {
+        display: inline-block;
+        width: 0.7rem;
+        height: 0.7rem;
+        margin: 0 0.5rem 0.15rem 0;
+        border-radius: 50%;
+        vertical-align: middle;
+        background: transparent;
+    }
+
+    & .cabin-running .cabin-dk-dot {
+        background: #30c15a;
+    }
+
+    & .cabin-paused .cabin-dk-dot {
+        background: #f5a524;
+    }
+
+    & .cabin-stopped .cabin-dk-dot {
+        display: none;
+    }
+
+    /* Update ready: a blue dot on the icon's corner, like an app badge. */
+    & .cabin-dk-badge {
+        position: absolute;
+        top: 0.2rem;
+        right: 0.2rem;
+        width: 1.3rem;
+        height: 1.3rem;
+        border: 2px solid var(--tp-elevated);
+        border-radius: 50%;
+        background: #0a84ff;
+    }
+
+    & .cabin-dk-spin {
+        position: absolute;
+        inset: 0.6rem;
+        border-radius: 22%;
+        background: color-mix(in srgb, var(--tp-elevated) 55%, transparent);
+    }
+
+    & .cabin-dk-spin::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 2.4rem;
+        height: 2.4rem;
+        margin: -1.2rem 0 0 -1.2rem;
+        border: 3px solid color-mix(in srgb, var(--tp-text) 20%, transparent);
+        border-top-color: var(--tp-text);
+        border-radius: 50%;
+        animation: cabin-dk-spin 0.8s linear infinite;
+    }
+
+    /* Selected: Finder's grey box behind the icon and an accent pill behind the name. */
+    & .cabin-dk-item.cabin-on .cabin-dk-icon {
+        background: color-mix(in srgb, var(--tp-text) 10%, transparent);
+    }
+
+    & .cabin-dk-item.cabin-on .cabin-dk-name {
+        color: #fff;
+        background: #0a64d8;
+    }
+
+    & .cabin-dk-item.cabin-on .cabin-dk-dot {
+        box-shadow: 0 0 0 1.5px #fff;
+    }
+
+    & .cabin-dk-item:not(.cabin-on):hover .cabin-dk-icon {
+        transform: translateY(-2px);
+    }
+
+    /* Dragging: folders (and "Docker" in the path, inside a folder) light up as targets. */
+    & .cabin-dk-folder.cabin-drop .cabin-dk-icon,
+    & .cabin-dk-crumb.cabin-drop {
+        background: color-mix(in srgb, #0a84ff 22%, transparent);
+        box-shadow: inset 0 0 0 2px #0a84ff;
+    }
+
+    & .cabin-dk-folder.cabin-drop .cabin-dk-icon {
+        transform: scale(1.06);
+    }
+
+    & .cabin-dk-rename {
+        width: 100%;
+        max-width: 16rem;
+        height: auto;
+        margin: 0;
+        padding: 0.2rem 0.6rem;
+        border: 2px solid #0a84ff;
+        border-radius: 6px;
+        color: var(--tp-text);
+        background: var(--tp-elevated);
+        font-size: 1.35rem;
+        text-align: center;
+    }
+
+    & .cabin-dk-empty {
+        grid-column: 1 / -1;
+        margin: 4rem auto;
+        max-width: 40rem;
+        color: var(--tp-muted);
+        font-size: 1.4rem;
+        text-align: center;
+    }
+
+    /* Finder's status bar, with the icon size slider. */
+    & .cabin-dk-status {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 1.6rem;
+        position: relative;
+        padding: 0.8rem 1.4rem;
+        border-top: 1px solid var(--tp-border);
+        color: var(--tp-muted);
+        background: color-mix(in srgb, var(--tp-subtle) 55%, var(--tp-elevated));
+        font-size: 1.2rem;
+    }
+
+    & .cabin-dk-size {
+        position: absolute;
+        right: 1.4rem;
+        width: 11rem;
+        height: auto;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        accent-color: var(--tp-muted);
+    }
+
+    /* The right-click menu: macOS's frosted menu. */
+    & .cabin-dk-menu {
+        position: fixed;
+        z-index: 100000;
+        min-width: 22rem;
+        padding: 0.5rem;
+        border: 1px solid color-mix(in srgb, var(--tp-text) 12%, transparent);
+        border-radius: 11px;
+        background: color-mix(in srgb, var(--tp-elevated) 82%, transparent);
+        box-shadow: 0 10px 34px rgb(0 0 0 / 0.22), 0 1px 3px rgb(0 0 0 / 0.12);
+        backdrop-filter: blur(24px) saturate(1.6);
+        -webkit-backdrop-filter: blur(24px) saturate(1.6);
+        animation: cabin-dk-menu-in 0.12s ease-out;
+    }
+
+    & .cabin-dk-submenu {
+        position: absolute;
+    }
+
+    & .cabin-dk-menu-item {
+        display: flex;
+        align-items: center;
+        gap: 0.8rem;
+        width: 100%;
+        min-width: 0;
+        height: auto;
+        margin: 0;
+        padding: 0.55rem 1rem;
+        border: 0;
+        border-radius: 6px;
+        color: var(--tp-text);
+        background: transparent;
+        box-shadow: none;
+        font: 500 1.35rem/1.3 var(--tp-font-body);
+        text-align: left;
+        text-decoration: none;
+        white-space: nowrap;
+        cursor: default;
+    }
+
+    & .cabin-dk-menu-item > span {
+        flex: 1;
+    }
+
+    & .cabin-dk-menu-item .fa {
+        width: 1.6rem;
+        color: var(--tp-muted);
+        font-size: 1.3rem;
+        text-align: center;
+    }
+
+    & .cabin-dk-menu-item:is(:hover, :focus-visible):not(:disabled),
+    & .cabin-dk-menu-item.cabin-has-sub:has(+ .cabin-dk-menu) {
+        color: #fff;
+        background: #0a64d8;
+        outline: none;
+    }
+
+    & .cabin-dk-menu-item:is(:hover, :focus-visible):not(:disabled) .fa {
+        color: #fff;
+    }
+
+    & .cabin-dk-menu-item:disabled {
+        opacity: 0.4;
+    }
+
+    & .cabin-dk-menu-item.cabin-danger:not(:hover, :focus-visible) {
+        color: var(--tp-danger);
+    }
+
+    & .cabin-dk-menu-sep {
+        height: 1px;
+        margin: 0.4rem 0.8rem;
+        background: color-mix(in srgb, var(--tp-text) 12%, transparent);
+    }
+
+    @media (max-width: 720px) {
+        & .cabin-dk-bar {
+            flex-wrap: wrap;
+        }
+
+        & .cabin-dk-path {
+            order: -1;
+            flex-basis: 100%;
+        }
+
+        & .cabin-dk-search {
+            flex: 1 1 12rem;
+        }
+
+        & .cabin-dk-size {
+            display: none;
+        }
+
+        & .cabin-dk-grid {
+            grid-template-columns: repeat(auto-fill, minmax(calc(var(--dk-icon) + 2.4rem), 1fr));
+            padding: 1.6rem 0.8rem 2rem;
+        }
+    }
+}
+
+@keyframes cabin-dk-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes cabin-dk-menu-in {
+    from {
+        opacity: 0;
+        transform: scale(0.97);
+    }
 }
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/styles/enhance.css <<'CABIN_PLUGIN_EOF'
@@ -27231,7 +28805,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.06.0050 is installed."
+echo "Cabin 2026.12.06.0300 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
