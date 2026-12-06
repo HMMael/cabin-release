@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.06.0030"
+        version="2026.12.05.2020"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.06.0030
+###2026.12.05.2020
+- For the Cabin iPhone app: native Plugins (update, remove, check for updates) and Apps (browse and search Community Applications, install plugins, set up containers) screens. The app talks to a new endpoint in Cabin, signed in with your webGUI session.
 - Apps: fixed the app panel for good: the CLOSE bar stays at the top and the panel's content starts below it, so the icon is whole and the panel no longer opens as a black gap with the content sliding up.
 - Apps: the app panel now measures its first content against the CLOSE bar after it opens and loads, so the icon is never under the bar.
 - Apps: the app panel's content starts below the CLOSE bar, so the icon is no longer cut off.
@@ -88,10 +89,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.06.0030" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.05.2020" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.06.0030" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.05.2020" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -448,7 +449,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(($cabin['docker_view'] ?? 'compact') === 'full' ? 'full' : 'compact') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.06.0030', -4) === '-dev'): ?>
+<?php if (substr('2026.12.05.2020', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -470,7 +471,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.06.0030: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.05.2020: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -1443,6 +1444,11 @@ foreach (($disks ?? []) as $cabinDisk) {
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/changelog.json <<'CABIN_PLUGIN_EOF'
 [
+ {
+  "version": "2026.12.05.2020",
+  "date": "2026-12-05T20:20:25-05:00",
+  "notes": "- For the Cabin iPhone app: native Plugins (update, remove, check for updates) and Apps (browse and search Community Applications, install plugins, set up containers) screens. The app talks to a new endpoint in Cabin, signed in with your webGUI session."
+ },
  {
   "version": "2026.12.06.0030",
   "date": "2026-12-05T18:02:37-05:00",
@@ -4046,6 +4052,418 @@ echo json_encode([
     'ramTotal' => $total,
     'uptime' => (int) floatval(strtok((string) @file_get_contents('/proc/uptime'), ' ')),
 ]);
+CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/include/native.php <<'CABIN_PLUGIN_EOF'
+<?php
+// Cabin: data and actions for the Cabin iPhone app's native Plugins and Apps screens. Unraid's
+// API has nothing for either, so the app asks this file, signed in with the webGUI's own
+// session (nginx refuses it without one, and Unraid checks csrf_token on every POST).
+//
+//   GET  ?do=plugins                       installed plugins, their update state, csrf token
+//   GET  ?do=job                           the running or last job: {title, running, ok, log}
+//   POST do=check                          checks every plugin for updates (a job)
+//   POST do=update|remove  plugin=<x>.plg  updates or removes an installed plugin (a job)
+//   GET  ?do=apps[&q=][&cat=][&page=]      Community Applications catalogue: home shelves,
+//                                          a search or a category
+//   POST do=install  id=<n>                installs plugin n of the catalogue (a job)
+//   POST do=template id=<n>                saves container n's template for Unraid's own
+//                                          Add Container form, returns its address
+header('Content-Type: application/json');
+header('Cache-Control: no-store');
+ini_set('memory_limit', '512M');
+set_time_limit(120);
+
+const CABIN_DIR = '/tmp/cabin';
+const CABIN_PLUGIN = '/usr/local/emhttp/plugins/dynamix.plugin.manager/scripts/plugin';
+const CABIN_FEED = CABIN_DIR . '/feed.json';
+const CABIN_INDEX = CABIN_DIR . '/apps-index.json';
+const CABIN_FEEDS = [
+    'https://ca.unraid.net/assets/feed/applicationFeed-small.json',
+    'https://ca.unraid.net/cdn/feed/applicationFeed-small.json',
+    'https://assets.ca.unraid.net/feed/applicationFeed.json',
+];
+
+@mkdir(CABIN_DIR, 0700, true);
+
+function answer(array $data, int $status = 200): void
+{
+    http_response_code($status);
+    echo json_encode($data, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+}
+
+function fail(string $message, int $status = 400): void
+{
+    answer(['ok' => false, 'error' => $message], $status);
+}
+
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$do = (string) ($method === 'POST' ? ($_POST['do'] ?? '') : ($_GET['do'] ?? ''));
+
+// ---------------------------------------------------------------------------------------------
+// Jobs: one long command at a time (plugin check, update, remove, install), run in the
+// background so the phone can show its output while it works.
+
+function job_state(): array
+{
+    $info = @json_decode((string) @file_get_contents(CABIN_DIR . '/job.json'), true) ?: [];
+    if (!$info) return ['title' => '', 'running' => false, 'ok' => true, 'log' => '', 'id' => ''];
+    $rc = @file_get_contents(CABIN_DIR . '/job.rc');
+    $pid = (int) ($info['pid'] ?? 0);
+    $running = $rc === false && $pid > 0 && file_exists("/proc/$pid");
+    $log = (string) @file_get_contents(CABIN_DIR . '/job.log');
+    $log = preg_replace('/\e\[[0-9;?]*[A-Za-z]/', '', $log);   // terminal colours
+    $log = preg_replace('/<[^>]+>/', '', $log);                  // the plugin script's HTML
+    $lines = array_values(array_filter(array_map('rtrim', preg_split('/\r?\n|\r/', $log)), 'strlen'));
+    return [
+        'id' => (string) ($info['id'] ?? ''),
+        'title' => (string) ($info['title'] ?? ''),
+        'running' => $running,
+        'ok' => $running || trim((string) $rc) === '0',
+        'log' => implode("\n", array_slice($lines, -60)),
+    ];
+}
+
+function job_start(string $title, array $args): void
+{
+    if (job_state()['running']) fail('Something else is still running. Wait for it to finish.', 409);
+    @unlink(CABIN_DIR . '/job.rc');
+    $command = implode(' ', array_map('escapeshellarg', array_merge([CABIN_PLUGIN], $args)));
+    $log = escapeshellarg(CABIN_DIR . '/job.log');
+    $rc = escapeshellarg(CABIN_DIR . '/job.rc');
+    $script = "$command > $log 2>&1; echo \$? > $rc";
+    $pid = (int) shell_exec('nohup bash -c ' . escapeshellarg($script) . ' > /dev/null 2>&1 & echo $!');
+    $id = bin2hex(random_bytes(6));
+    file_put_contents(CABIN_DIR . '/job.json', json_encode(['id' => $id, 'title' => $title, 'pid' => $pid, 'started' => time()]));
+    answer(['ok' => true, 'job' => job_state()]);
+}
+
+function installed_plugin(string $plugin): string
+{
+    if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9._ -]*\.plg$/', $plugin) || $plugin === 'unRAIDServer.plg'
+        || !is_link('/var/log/plugins/' . $plugin)) {
+        fail('That plugin is not installed.');
+    }
+    return $plugin;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Installed plugins
+
+/** An attribute of a .plg file's <PLUGIN> element (entities resolved), or ''. */
+function plg_attr(string $file, string $name): string
+{
+    static $cache = [];
+    if (!isset($cache[$file])) {
+        $xml = @simplexml_load_file($file, null, LIBXML_NOCDATA);
+        $cache[$file] = $xml ? ((array) $xml->attributes())['@attributes'] ?? [] : [];
+    }
+    return trim((string) ($cache[$file][$name] ?? ''));
+}
+
+/** First paragraph of a plugin's README, as plain text. */
+function plugin_summary(string $name): string
+{
+    $text = (string) @file_get_contents("/usr/local/emhttp/plugins/$name/README.md");
+    $text = preg_replace('/^\s*#.*$/m', '', $text);
+    $text = preg_replace('/!\[[^\]]*\]\([^)]*\)/', '', $text);
+    $text = preg_replace('/\[([^\]]+)\]\([^)]*\)/', '$1', $text);
+    $text = strip_tags(str_replace(['**', '__', '`'], '', $text));
+    foreach (preg_split('/\n\s*\n/', $text) as $para) {
+        $para = trim(preg_replace('/\s+/', ' ', $para));
+        if ($para !== '') return mb_strimwidth($para, 0, 220, '…');
+    }
+    return '';
+}
+
+/** The plugin's icon: a small PNG as base64, or a Font Awesome name. */
+function plugin_icon(string $name, string $file): array
+{
+    $icon = plg_attr($file, 'icon');
+    $paths = [];
+    if ($icon !== '' && str_ends_with($icon, '.png')) {
+        $paths = ["/usr/local/emhttp/plugins/$name/images/$icon", "/usr/local/emhttp/plugins/$name/$icon"];
+    } elseif ($icon !== '') {
+        return ['fa' => preg_replace('/^(fa-|icon-)/', '', $icon)];
+    }
+    $paths[] = "/usr/local/emhttp/plugins/$name/images/$name.png";
+    $paths[] = "/usr/local/emhttp/plugins/$name/$name.png";
+    foreach ($paths as $path) {
+        if (is_file($path) && filesize($path) < 96000) return ['png' => base64_encode((string) file_get_contents($path))];
+    }
+    return [];
+}
+
+function list_plugins(): array
+{
+    $list = [];
+    foreach (glob('/var/log/plugins/*.plg') ?: [] as $link) {
+        $file = @readlink($link);
+        if ($file === false || !is_file($file)) continue;
+        $base = basename($link);
+        if ($base === 'unRAIDServer.plg') continue;
+        $name = plg_attr($file, 'name') ?: basename($file, '.plg');
+        $version = plg_attr($file, 'version');
+        $latest = '';
+        $url = plg_attr($file, 'pluginURL');
+        if ($url !== '' && is_file('/tmp/plugins/' . basename($url))) {
+            $latest = plg_attr('/tmp/plugins/' . basename($url), 'version');
+        }
+        $list[] = [
+            'file' => $base,
+            'name' => $name,
+            'author' => plg_attr($file, 'author'),
+            'version' => $version,
+            'latest' => $latest,
+            'update' => $latest !== '' && strcmp($latest, $version) > 0,
+            'launch' => plg_attr($file, 'launch'),
+            'support' => plg_attr($file, 'support'),
+            'summary' => plugin_summary($name),
+            'icon' => plugin_icon($name, $file),
+        ];
+    }
+    usort($list, fn($a, $b) => [$b['update'], strcasecmp($a['name'], $b['name'])] <=> [$a['update'], 0]);
+    return $list;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Community Applications catalogue
+
+function unraid_version(): string
+{
+    return (string) (@parse_ini_file('/etc/unraid-version')['version'] ?? '0');
+}
+
+/** Downloads the catalogue when there is none or it is older than 12 hours. */
+function load_index(bool $force = false): array
+{
+    $fresh = is_file(CABIN_INDEX) && filemtime(CABIN_INDEX) > time() - 12 * 3600;
+    if ($fresh && !$force) {
+        $index = json_decode((string) file_get_contents(CABIN_INDEX), true);
+        if (is_array($index) && !empty($index['apps'])) return $index;
+    }
+    foreach (CABIN_FEEDS as $url) {
+        $curl = curl_init($url);
+        $out = fopen(CABIN_FEED . '.part', 'w');
+        curl_setopt_array($curl, [CURLOPT_FILE => $out, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_TIMEOUT => 60,
+            CURLOPT_FOLLOWLOCATION => true, CURLOPT_FAILONERROR => true, CURLOPT_ENCODING => '']);
+        $ok = curl_exec($curl);
+        curl_close($curl);
+        fclose($out);
+        if (!$ok) continue;
+        $feed = json_decode((string) file_get_contents(CABIN_FEED . '.part'), true);
+        @unlink(CABIN_FEED . '.part');
+        if (!is_array($feed['applist'] ?? null) || !$feed['applist']) continue;
+        $index = build_index($feed);
+        file_put_contents(CABIN_INDEX, json_encode($index, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE));
+        return $index;
+    }
+    @unlink(CABIN_FEED . '.part');
+    // Offline: an old copy is better than nothing.
+    $index = is_file(CABIN_INDEX) ? json_decode((string) file_get_contents(CABIN_INDEX), true) : null;
+    if (is_array($index) && !empty($index['apps'])) return $index;
+    fail('The Community Applications catalogue could not be downloaded. Is the server online?', 502);
+}
+
+/** A feed field as text: some templates have lists or objects where text is expected. */
+function s($value): string
+{
+    if (is_array($value)) {
+        $value = $value['Name'] ?? $value['name'] ?? (array_is_list($value) ? implode(' ', array_filter($value, 'is_scalar')) : '');
+    }
+    return is_scalar($value) ? trim((string) $value) : '';
+}
+
+function clean_text(string $text): string
+{
+    $text = str_replace(["\r\n", "\r"], "\n", $text);
+    $text = html_entity_decode(strip_tags(str_ireplace(['<br>', '<br/>', '<br />'], "\n", $text)), ENT_QUOTES);
+    $text = preg_replace('/\[\/?[a-z]+[^\]]*\]/i', '', $text);  // CA's [b] [br] markup
+    $text = preg_replace("/[ \t]+/", ' ', $text);
+    $text = preg_replace("/\n\s*\n\s*/", "\n\n", $text);
+    return trim($text);
+}
+
+function build_index(array $feed): array
+{
+    $os = unraid_version();
+    $cats = [];
+    foreach ($feed['categories'] ?? [] as $cat) {
+        $key = rtrim((string) ($cat['Cat'] ?? ''), ':');
+        if ($key !== '' && $key !== 'Language' && $key !== 'Other') $cats[$key] = (string) ($cat['Des'] ?? $key);
+    }
+    $apps = [];
+    foreach ($feed['applist'] as $o) {
+        $name = trim(s($o['Name'] ?? ''));
+        $plugin = !empty($o['Plugin']);
+        if ($name === '' || !empty($o['Language']) || !empty($o['Blacklist']) || !empty($o['Deprecated'])) continue;
+        if (!empty($o['hideFromCA']) || !empty($o['hideFromWeb'])) continue;
+        if ($plugin ? empty($o['PluginURL']) : empty($o['Repository'])) continue;
+        if (!empty($o['MinVer']) && version_compare($os, s($o['MinVer']), '<')) continue;
+        if (!empty($o['MaxVer']) && version_compare($os, s($o['MaxVer']), '>')) continue;
+        $top = [];
+        foreach ((array) ($o['CategoryList'] ?? []) as $c) {
+            $t = explode('-', (string) $c)[0];
+            if (isset($cats[$t]) && !in_array($t, $top, true)) $top[] = $t;
+        }
+        if ($plugin && !in_array('Plugins', $top, true)) $top[] = 'Plugins';
+        $repo = preg_replace("/'s Repository$/i", '', s($o['Repo'] ?? ''));
+        $author = s($o['PluginAuthor'] ?? $o['Author'] ?? '') ?: s($o['Maintainer'] ?? '') ?: $repo;
+        $apps[] = [
+            'id' => count($apps),
+            'name' => $name,
+            'author' => clean_text($author),
+            'repo' => $repo,
+            'kind' => $plugin ? 'plugin' : 'docker',
+            'overview' => mb_strimwidth(clean_text(s($o['Overview'] ?? $o['Description'] ?? '')), 0, 1600, '…'),
+            'icon' => preg_match('#^https?://#', s($o['Icon'] ?? '')) ? s($o['Icon']) : '',
+            'cats' => $top,
+            'url' => s($plugin ? $o['PluginURL'] : ($o['TemplateURL'] ?? '')),
+            'image' => $plugin ? '' : strtolower(preg_replace('/:[^:\/]*$/', '', s($o['Repository']))),
+            'support' => s($o['Support'] ?? ''),
+            'project' => s($o['Project'] ?? ''),
+            'downloads' => (int) ($o['downloads'] ?? 0),
+            'trending' => (float) ($o['trending'] ?? 0),
+            'added' => (int) ($o['FirstSeen'] ?? 0),
+            'updated' => (int) ($o['LastUpdate'] ?? 0),
+            'spotlight' => !empty($o['RecommendedRaw']) ? (int) strtotime(s($o['RecommendedRaw'])) : 0,
+            'official' => !empty($o['Official']) || !empty($o['LTOfficial']),
+            'beta' => !empty($o['Beta']) && $o['Beta'] !== 'false',
+            'requires' => clean_text(s($o['Requires'] ?? '')),
+        ];
+    }
+    return ['built' => time(), 'feedDate' => (string) ($feed['last_updated'] ?? ''), 'categories' => $cats, 'apps' => $apps];
+}
+
+/** What is already on the server: plugin file names and container image names. */
+function installed_marks(): array
+{
+    $plugins = array_map('basename', glob('/var/log/plugins/*.plg') ?: []);
+    $images = [];
+    exec("docker ps -a --format '{{.Image}}' 2>/dev/null", $images);
+    $images = array_map(fn($i) => strtolower(preg_replace('/:[^:\/]*$/', '', $i)), $images);
+    return [array_flip($plugins), array_flip($images)];
+}
+
+function card(array $app, array $marks): array
+{
+    [$plugins, $images] = $marks;
+    $app['installed'] = $app['kind'] === 'plugin'
+        ? isset($plugins[basename($app['url'])])
+        : ($app['image'] !== '' && (isset($images[$app['image']]) || isset($images[preg_replace('#^(docker\.io/|library/)#', '', $app['image'])])));
+    unset($app['image']);
+    return $app;
+}
+
+function shelf(array $apps, string $key, int $count): array
+{
+    $apps = array_filter($apps, fn($a) => $a[$key] > 0);
+    usort($apps, fn($a, $b) => $b[$key] <=> $a[$key]);
+    return array_slice($apps, 0, $count);
+}
+
+function find_app(int $id): array
+{
+    $index = load_index();
+    $app = $index['apps'][$id] ?? null;
+    if (!$app || $app['id'] !== $id) fail('That app is no longer in the catalogue. Pull to refresh.');
+    return $app;
+}
+
+// ---------------------------------------------------------------------------------------------
+
+switch ($do) {
+    case 'plugins':
+        $var = (array) @parse_ini_file('/var/local/emhttp/var.ini');
+        $checked = 0;
+        foreach (glob('/tmp/plugins/*.plg') ?: [] as $f) $checked = max($checked, (int) filemtime($f));
+        answer(['ok' => true, 'csrf' => (string) ($var['csrf_token'] ?? ''), 'os' => unraid_version(),
+            'checked' => $checked, 'plugins' => list_plugins(), 'job' => job_state()]);
+
+    case 'job':
+        answer(['ok' => true, 'job' => job_state()]);
+
+    case 'check':
+        job_start('Checking for updates', ['checkall']);
+
+    case 'update':
+        $plugin = installed_plugin((string) ($_POST['plugin'] ?? ''));
+        job_start('Updating ' . basename($plugin, '.plg'), ['update', $plugin]);
+
+    case 'remove':
+        $plugin = installed_plugin((string) ($_POST['plugin'] ?? ''));
+        if ($plugin === 'Cabin.plg') fail('Remove Cabin from the webGUI: the app needs it for this screen.');
+        job_start('Removing ' . basename($plugin, '.plg'), ['remove', $plugin]);
+
+    case 'apps':
+        $index = load_index(($_GET['refresh'] ?? '') === '1');
+        $marks = installed_marks();
+        $apps = $index['apps'];
+        $q = trim((string) ($_GET['q'] ?? ''));
+        $cat = (string) ($_GET['cat'] ?? '');
+        $cats = [];
+        foreach ($index['categories'] as $key => $title) {
+            $n = count(array_filter($apps, fn($a) => in_array($key, $a['cats'], true)));
+            if ($n) $cats[] = ['key' => $key, 'title' => $title, 'count' => $n];
+        }
+        $base = ['ok' => true, 'feedDate' => $index['feedDate'], 'categories' => $cats];
+        if ($q !== '') {
+            $words = preg_split('/\s+/', mb_strtolower($q));
+            $scored = [];
+            foreach ($apps as $a) {
+                $name = mb_strtolower($a['name']);
+                $hay = $name . ' ' . mb_strtolower($a['author'] . ' ' . $a['repo'] . ' ' . $a['overview']);
+                $score = 0;
+                foreach ($words as $w) {
+                    if (!str_contains($hay, $w)) { $score = 0; break; }
+                    $score += $name === $w ? 100 : (str_starts_with($name, $w) ? 50 : (str_contains($name, $w) ? 25 : 1));
+                }
+                if ($score) $scored[] = [$score + min(20, log10(1 + $a['downloads']) * 2), $a];
+            }
+            usort($scored, fn($x, $y) => $y[0] <=> $x[0]);
+            $results = array_map(fn($s) => card($s[1], $marks), array_slice($scored, 0, 80));
+            answer($base + ['results' => $results, 'total' => count($scored)]);
+        }
+        if ($cat !== '') {
+            $list = array_values(array_filter($apps, fn($a) => in_array($cat, $a['cats'], true)));
+            usort($list, fn($a, $b) => $b['downloads'] <=> $a['downloads'] ?: strcasecmp($a['name'], $b['name']));
+            $page = max(0, (int) ($_GET['page'] ?? 0));
+            $results = array_map(fn($a) => card($a, $marks), array_slice($list, $page * 60, 60));
+            answer($base + ['results' => $results, 'total' => count($list), 'page' => $page]);
+        }
+        $shelves = [];
+        foreach ([['Spotlight', 'spotlight'], ['Trending', 'trending'], ['New apps', 'added'],
+                  ['Recently updated', 'updated'], ['Most popular', 'downloads']] as [$title, $key]) {
+            $shelves[] = ['title' => $title, 'apps' => array_map(fn($a) => card($a, $marks), shelf($apps, $key, 15))];
+        }
+        $plugins = array_filter($apps, fn($a) => $a['kind'] === 'plugin');
+        $shelves[] = ['title' => 'Popular plugins', 'apps' => array_map(fn($a) => card($a, $marks), shelf($plugins, 'downloads', 15))];
+        answer($base + ['shelves' => array_values(array_filter($shelves, fn($s) => $s['apps']))]);
+
+    case 'install':
+        $app = find_app((int) ($_POST['id'] ?? -1));
+        if ($app['kind'] !== 'plugin' || !preg_match('#^https://[^\s]+\.plg$#i', $app['url'])) fail('That is not a plugin.');
+        job_start('Installing ' . $app['name'], ['install', $app['url']]);
+
+    case 'template':
+        $app = find_app((int) ($_POST['id'] ?? -1));
+        if ($app['kind'] !== 'docker') fail('That is not a container.');
+        if (!preg_match('#^https://[^\s]+$#i', $app['url'])) fail('This app has no template to download. Install it from the Apps page.');
+        $curl = curl_init($app['url']);
+        curl_setopt_array($curl, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_TIMEOUT => 30,
+            CURLOPT_FOLLOWLOCATION => true, CURLOPT_FAILONERROR => true]);
+        $xml = curl_exec($curl);
+        curl_close($curl);
+        $doc = is_string($xml) ? @simplexml_load_string($xml) : false;
+        if (!$doc || $doc->getName() !== 'Container') fail('The template could not be downloaded. Try again, or install it from the Apps page.', 502);
+        @mkdir(CABIN_DIR . '/templates', 0700, true);
+        $path = CABIN_DIR . '/templates/my-' . preg_replace('/[^A-Za-z0-9._-]+/', '-', $app['name']) . '.xml';
+        file_put_contents($path, $xml);
+        answer(['ok' => true, 'path' => '/Docker/AddContainer?xmlTemplate=' . rawurlencode('default:' . $path)]);
+
+    default:
+        fail('Unknown request.');
+}
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/include/plugin-recheck.php <<'CABIN_PLUGIN_EOF'
 <?php
@@ -26800,7 +27218,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.06.0030 is installed."
+echo "Cabin 2026.12.05.2020 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
