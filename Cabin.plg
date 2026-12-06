@@ -1445,7 +1445,7 @@ CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/changelog.json <<'CABIN_PLUGIN_EOF'
 [
  {
-  "version": "2026.12.05.2020",
+  "version": "2026.12.06.0040",
   "date": "2026-12-05T20:20:25-05:00",
   "notes": "- For the Cabin iPhone app: native Plugins (update, remove, check for updates) and Apps (browse and search Community Applications, install plugins, set up containers) screens. The app talks to a new endpoint in Cabin, signed in with your webGUI session."
  },
