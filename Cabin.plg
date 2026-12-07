@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.07.1800"
+        version="2026.12.07.1830"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.07.1800
+###2026.12.07.1830
+- VMs page in the same Finder style as Docker (new default): each VM an icon, your VM folders among them, back / forward and a path, drag to file or arrange, search, icon size. Right-click a VM for Unraid's own VM menu (console, start, stop, snapshots, edit, …) with Move to added; double-click opens a running VM's console or starts a stopped one. Folders: Start / Stop / Restart All, Rename, Change Icon, Remove. Settings → Cabin → VMs page chooses icons or the list.
 - Docker's Update button and plugin installs, updates and removals now show the Mac installer window too (on top of Unraid's task window): the app's icon and name, the steps, a progress bar with a plain status (for a container: download size, layers, stopping, starting), Unraid's output behind Show Details, and a tick or a cross at the end. Minimize and Dismiss work as before.
 - Checked in light mode and at phone size on the server. Apps: on phones (and whenever Community Applications loads slowly) the App Store look and recent searches did not start; they now wait for it. Docker icon view: says "Loading containers…" until Unraid has filled its list, instead of "0 containers" and empty folders for a moment. Installer window: the steps fit across a phone screen.
 - Speed, measured on your server: the pages themselves are quick in the browser (no stalls, 60 frames a second); the wait is Unraid building each page, about half a second. Cabin now starts loading a page from the menu or a Settings / Tools tile while the pointer rests on it (Chrome, Edge and Arc), so most of that wait is gone by the click; Settings → Cabin → Load pages ahead turns it off. The top bar's CPU figure is now measured since the last refresh, so it answers at once instead of taking a quarter of a second each time.
@@ -98,10 +99,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.07.1800" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.07.1830" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.07.1800" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.07.1830" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -182,7 +183,8 @@ if (isset($themeHelper) && method_exists($themeHelper, 'isTopNavTheme') && !$the
 <?php if (preg_match('#^/(Docker|Dashboard)/?$#i', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH))): ?>
 <script defer src="<?php autov('/plugins/Cabin/scripts/cabin-ct-icons.js') ?>"></script>
 <?php endif; ?>
-<?php if (preg_match('#^/Docker/?$#i', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH))): ?>
+<?php if (preg_match('#^/(Docker|VMs)/?$#i', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH))): ?>
+<script>window.cabinVmDefault = <?= json_encode(($cabin['vm_view'] ?? 'icons') === 'list' ? 'list' : 'icons') ?>;</script>
 <script defer src="<?php autov('/plugins/Cabin/scripts/cabin-docker.js') ?>"></script>
 <?php endif; ?>
 <?php if (($cabin['shares_view'] ?? 'finder') === 'finder' && preg_match('#^/Shares/?$#i', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH))): ?>
@@ -484,7 +486,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(in_array($cabin['docker_view'] ?? 'icons', ['icons', 'full', 'compact'], true) ? ($cabin['docker_view'] ?? 'icons') : 'icons') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.07.1800', -4) === '-dev'): ?>
+<?php if (substr('2026.12.07.1830', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -506,7 +508,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.07.1800: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.07.1830: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -980,6 +982,16 @@ _(Container list)_:
 > for a container's actions, double-click to open its WebUI. The Icons / List buttons at the top
 > still switch; each browser remembers its own choice. With FolderView3's folders on, FolderView3
 > lays out the list.
+
+_(VMs page)_:
+: <select name="vm_view">
+  <?=mk_option($cabin['vm_view'] ?? 'icons', "icons", _("Icons and folders (Finder)"))?>
+  <?=mk_option($cabin['vm_view'] ?? 'icons', "list", _("List (Unraid's table)"))?>
+  </select>
+
+> How the VMs page opens: each VM as an icon with your VM folders among them (right-click for
+> Unraid's VM menu, double-click to open a running VM's console or start a stopped one), or the
+> list. The Icons / List buttons at the top switch; each browser remembers its own choice.
 
 _(Container icons)_:
 : <select name="docker_icon">
@@ -1495,6 +1507,11 @@ CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/changelog.json <<'CABIN_PLUGIN_EOF'
 [
  {
+  "version": "2026.12.07.1830",
+  "date": "2026-12-07T12:17:41-05:00",
+  "notes": "- VMs page in the same Finder style as Docker (new default): each VM an icon, your VM folders among them, back / forward and a path, drag to file or arrange, search, icon size. Right-click a VM for Unraid's own VM menu (console, start, stop, snapshots, edit, …) with Move to added; double-click opens a running VM's console or starts a stopped one. Folders: Start / Stop / Restart All, Rename, Change Icon, Remove. Settings → Cabin → VMs page chooses icons or the list."
+ },
+ {
   "version": "2026.12.07.1800",
   "date": "2026-12-07T12:15:52-05:00",
   "notes": "- Docker's Update button and plugin installs, updates and removals now show the Mac installer window too (on top of Unraid's task window): the app's icon and name, the steps, a progress bar with a plain status (for a container: download size, layers, stopping, starting), Unraid's output behind Show Details, and a tick or a cross at the end. Minimize and Dismiss work as before."
@@ -1688,6 +1705,7 @@ nimbus_token=""
 shares_view="finder"
 apps_style="mac"
 prefetch="yes"
+vm_view="icons"
 CABIN_PLUGIN_EOF
 base64 -d > /usr/local/emhttp/plugins/Cabin/fonts/instrument-sans-400.woff2 <<'CABIN_PLUGIN_EOF'
 d09GMgABAAAAAEHcABAAAAAAlAAAAEF5AAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGoIQG4GIDByG
@@ -5746,16 +5764,25 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
  * runs Unraid's own functions (eventControl, openTerminal, editContainer, ...). The folders are
  * the same groups as the list view, the Dashboard and the VMs tab use (docker-groups.php).
  * Not used while FolderView draws the tab.
+ *
+ * The VMs tab gets the same window (VM below): each VM an icon, the VM groups as folders, and its
+ * right-click menu is Unraid's own VM menu (console, start, stop, snapshots, edit, ...) with Move
+ * to added. Double-click opens a running VM's console, or starts a stopped one.
  */
 (function () {
   'use strict';
 
-  const VIEW_KEY = 'cabin-docker-finder';
-  const SIZE_KEY = 'cabin-docker-icon-size';
-  const PLACE_KEY = 'cabin-docker-place';
-  const SORT_KEY = 'cabin-docker-sort';
+  const VM = /^\/VMs\/?$/i.test(location.pathname);
+  const PREFIX = VM ? 'cabin-vm-' : 'cabin-docker-';
+  const VIEW_KEY = PREFIX + 'finder';
+  const SIZE_KEY = PREFIX + 'icon-size';
+  const PLACE_KEY = PREFIX + 'place';
+  const SORT_KEY = PREFIX + 'sort';
+  const WORD = VM ? { one: 'VM', many: 'VMs', tab: 'VMs' } : { one: 'container', many: 'containers', tab: 'Docker' };
+  const ORDER_URL = VM ? '/plugins/dynamix.vm.manager/include/UserPrefs.php' : '/plugins/dynamix.docker.manager/include/UserPrefs.php';
+  const VM_URL = '/plugins/dynamix.vm.manager/include/VMajax.php';
   const BASE = ((document.currentScript && document.currentScript.src) || '').replace(/\/scripts\/[^/]*$/, '');
-  const GROUPS_URL = BASE + '/include/docker-groups.php';
+  const GROUPS_URL = BASE + '/include/docker-groups.php' + (VM ? '?type=vm' : '');
   const GROUP_ICON_URL = BASE + '/include/group-icons.php';
   const EVENTS_URL = '/plugins/dynamix.docker.manager/include/Events.php';
   const root = document.documentElement;
@@ -5826,7 +5853,87 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
     return caught;
   }
 
+  /**
+   * Unraid's own menu for a VM: the row's onclick builds it (addVMContext) and hands it to
+   * context.attach, which is stood in for a moment to keep the items.
+   */
+  function vmMenuItems(hand) {
+    const ctx = window.context;
+    if (!ctx || typeof hand.onclick !== 'function') return [];
+    const attach = ctx.attach;
+    const destroy = ctx.destroy;
+    let caught = [];
+    ctx.attach = function (selector, opts) { caught = opts || []; };
+    ctx.destroy = function () {};
+    try {
+      hand.onclick.call(hand, new MouseEvent('click'));
+    } catch (error) {
+      caught = [];
+    } finally {
+      ctx.attach = attach;
+      ctx.destroy = destroy;
+    }
+    const convert = function (opts) {
+      return opts.map(function (opt) {
+        if (!opt || opt.divider) return 'divider';
+        if (opt.header) return null;
+        const item = { label: String(opt.text || '').replace(/<[^>]+>/g, ''), icon: opt.icon || '' };
+        if (Array.isArray(opt.subMenu)) item.items = convert(opt.subMenu);
+        else if (typeof opt.action === 'function') item.action = function () { opt.action({ preventDefault: function () {}, stopPropagation: function () {} }); };
+        else if (opt.href) item.href = opt.href;
+        return item.label ? item : null;
+      });
+    };
+    return convert(caught);
+  }
+
+  function vmArgs(hand) {
+    const real = window.addVMContext;
+    let caught = null;
+    const ctx = window.context;
+    const attach = ctx && ctx.attach;
+    window.addVMContext = function () { caught = Array.prototype.slice.call(arguments); };
+    try {
+      if (typeof hand.onclick === 'function') hand.onclick.call(hand, new MouseEvent('click'));
+    } catch (error) {
+      caught = null;
+    } finally {
+      window.addVMContext = real;
+      if (ctx) ctx.attach = attach;
+    }
+    return caught;
+  }
+
+  function readVMs(list) {
+    const found = [];
+    list.querySelectorAll('span.hand[id^="vm-"]').forEach(function (hand) {
+      const args = vmArgs(hand);
+      if (!args || !args[0]) return;
+      const state = String(args[3] || '');
+      const image = hand.querySelector('img');
+      found.push({
+        vm: true,
+        hand: hand,
+        name: String(args[0]),
+        id: String(args[1] || ''),
+        template: args[2] || '',
+        state: state,
+        started: state === 'running' || state === 'paused' || state === 'pmsuspended',
+        paused: state === 'paused' || state === 'pmsuspended',
+        console: state === 'running' && args[4] ? String(args[4]) : '',
+        webui: typeof args[10] === 'string' ? args[10] : '',
+        update: 0,
+        icon: image ? image.getAttribute('src') : '',
+        original: image ? image.getAttribute('src') : '',
+        repo: '',
+        stack: '',
+      });
+    });
+    return found;
+  }
+
   function readContainers(list) {
+    if (VM) return readVMs(list);
     const found = [];
     list.querySelectorAll('span.hand[id]').forEach(function (hand) {
       if (hand.closest('.outer.apps')) return; // orphan images
@@ -5895,8 +6002,8 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
   }
 
   function start() {
-    const table = document.getElementById('docker_containers');
-    const list = document.getElementById('docker_list');
+    const table = document.getElementById(VM ? 'kvm_table' : 'docker_containers');
+    const list = document.getElementById(VM ? 'kvm_list' : 'docker_list');
     if (!table || !list || document.querySelector('.cabin-dk')) return;
     // FolderView draws the tab (its folders), unless the switch above the list is on Cabin's view.
     const fv = window.cabinDockerView;
@@ -5904,7 +6011,7 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
     const anchor = table.closest('.TableContainer') || table;
     anchor.classList.add('cabin-dk-table');
 
-    let groups = cleanGroups(window.cabinDockerGroups);
+    let groups = cleanGroups(VM ? window.cabinVmGroups : window.cabinDockerGroups);
     let changedGroups = false;
     let containers = [];
     let place = null; // null: the top level; otherwise a folder's name
@@ -5945,7 +6052,7 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
     const searchInput = el('input');
     searchInput.type = 'search';
     searchInput.placeholder = 'Search';
-    searchInput.setAttribute('aria-label', 'Search containers');
+    searchInput.setAttribute('aria-label', 'Search ' + WORD.many);
     searchBox.append(searchInput);
     bar.append(nav, path, seg, tools, searchBox);
 
@@ -5987,12 +6094,13 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
     }
     iconsButton.addEventListener('click', function () { setView('icons'); });
     listButton.addEventListener('click', function () { setView('list'); });
-    setView(stored(VIEW_KEY, window.cabinDockerDefault === 'icons' || !window.cabinDockerDefault ? 'icons' : 'list'));
+    const viewDefault = VM ? window.cabinVmDefault : window.cabinDockerDefault;
+    setView(stored(VIEW_KEY, viewDefault === 'icons' || !viewDefault ? 'icons' : 'list'));
 
     // ---- Saving folders ---------------------------------------------------------------------
     function saveGroups() {
       groups = cleanGroups(groups);
-      window.cabinDockerGroups = groups;
+      if (VM) window.cabinVmGroups = groups; else window.cabinDockerGroups = groups;
       changedGroups = true;
       draw();
       const body = new URLSearchParams({ groups: JSON.stringify(groups), csrf_token: window.csrf_token || '' });
@@ -6088,7 +6196,7 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
     function removeFolder(folder) {
       ask({
         title: 'Remove the folder "' + folder.name + '"?',
-        message: folder.containers.length ? 'Its ' + folder.containers.length + ' container' + (folder.containers.length === 1 ? '' : 's') + ' go back to the top level. No container is removed or stopped.' : 'It is empty.',
+        message: folder.containers.length ? 'Its ' + folder.containers.length + ' ' + (folder.containers.length === 1 ? WORD.one : WORD.many) + ' go back to the top level. Nothing is removed or stopped.' : 'It is empty.',
         confirmLabel: 'Remove folder',
         danger: true,
       }).then(function (ok) {
@@ -6102,7 +6210,7 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
 
     function changeIcon(folder) {
       if (typeof window.cabinPickGroupIcon !== 'function') return;
-      window.cabinPickGroupIcon(folder, 'docker').then(function (icon) {
+      window.cabinPickGroupIcon(folder, VM ? 'vm' : 'docker').then(function (icon) {
         if (icon === null) return;
         if (icon) folder.icon = icon; else delete folder.icon;
         saveGroups();
@@ -6132,7 +6240,11 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
     function control(ct, action) {
       busy.set(ct.name, action);
       draw();
-      if (typeof window.eventControl === 'function') window.eventControl({ action: action, container: ct.id }, 'loadlist');
+      if (VM) {
+        if (typeof window.ajaxVMDispatch === 'function') window.ajaxVMDispatch({ action: 'domain-' + action, uuid: ct.id }, 'loadlist');
+      } else if (typeof window.eventControl === 'function') {
+        window.eventControl({ action: action, container: ct.id }, 'loadlist');
+      }
     }
 
     /** One action on several containers, one after another, then the list reloads. */
@@ -6149,7 +6261,8 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
       todo.reduce(function (chain, ct) {
         return chain.then(function () {
           return new Promise(function (resolve) {
-            window.jQuery.post(EVENTS_URL, { action: action, container: ct.id }).always(resolve);
+            if (VM) window.jQuery.post(VM_URL, { action: 'domain-' + action, uuid: ct.id }).always(resolve);
+            else window.jQuery.post(EVENTS_URL, { action: action, container: ct.id }).always(resolve);
           });
         });
       }, Promise.resolve()).then(function () {
@@ -6159,6 +6272,12 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
 
     function open(ct) {
       if (!ct) return;
+      if (ct.vm) {
+        if (ct.started && !ct.paused && ct.console) window.open(ct.console, '_blank', 'scrollbars=yes,resizable=yes');
+        else if (!ct.started) control(ct, 'start');
+        else if (ct.paused) control(ct, 'resume');
+        return;
+      }
       if (ct.started && !ct.paused && ct.webui) window.open(ct.webui, '_blank', 'noopener');
       else if (!ct.started) control(ct, 'start');
       else if (ct.paused) control(ct, 'resume');
@@ -6260,6 +6379,7 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
     }
 
     function containerMenu(ct) {
+      if (ct.vm) return vmMenuItems(ct.hand).concat(['divider', { label: 'Move to', icon: 'fa-folder-o', items: moveItems([ct.name]) }]);
       const up = ct.started && !ct.paused;
       return [
         up && ct.webui ? { label: 'Open WebUI', icon: 'fa-globe', action: function () { window.open(ct.webui, '_blank', 'noopener'); } } : null,
@@ -6293,9 +6413,9 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
       const names = list.map(function (ct) { return ct.name; });
       const n = list.length;
       return [
-        { label: 'Start ' + n + ' Containers', icon: 'fa-play', disabled: list.every(function (ct) { return ct.started; }), action: function () { controlMany(list, 'start'); } },
-        { label: 'Stop ' + n + ' Containers', icon: 'fa-stop', disabled: !list.some(function (ct) { return ct.started; }), action: function () { controlMany(list, 'stop'); } },
-        { label: 'Restart ' + n + ' Containers', icon: 'fa-refresh', disabled: !list.some(function (ct) { return ct.started; }), action: function () { controlMany(list, 'restart'); } },
+        { label: 'Start ' + n + ' ' + (VM ? 'VMs' : 'Containers'), icon: 'fa-play', disabled: list.every(function (ct) { return ct.started; }), action: function () { controlMany(list, 'start'); } },
+        { label: 'Stop ' + n + ' ' + (VM ? 'VMs' : 'Containers'), icon: 'fa-stop', disabled: !list.some(function (ct) { return ct.started; }), action: function () { controlMany(list, 'stop'); } },
+        { label: 'Restart ' + n + ' ' + (VM ? 'VMs' : 'Containers'), icon: 'fa-refresh', disabled: !list.some(function (ct) { return ct.started; }), action: function () { controlMany(list, 'restart'); } },
         'divider',
         { label: 'New Folder with ' + n + ' Items', icon: 'fa-plus', action: function () { newFolder(names); } },
         { label: 'Move to', icon: 'fa-folder-o', items: moveItems(names) },
@@ -6334,16 +6454,17 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
       const shown = folder ? folder.containers.map(findContainer).filter(Boolean) : containers;
       const updates = containers.filter(function (ct) { return ct.update === 1; });
       const items = [
-        { label: folder ? 'Start All in Folder' : 'Start All', icon: 'fa-play', action: function () { if (folder) controlMany(shown, 'start'); else if (window.startAll) window.startAll(); } },
-        { label: folder ? 'Stop All in Folder' : 'Stop All', icon: 'fa-stop', action: function () { if (folder) controlMany(shown, 'stop'); else if (window.stopAll) window.stopAll(); } },
+        { label: folder ? 'Start All in Folder' : 'Start All', icon: 'fa-play', action: function () { if (folder || VM) controlMany(shown, 'start'); else if (window.startAll) window.startAll(); } },
+        { label: folder ? 'Stop All in Folder' : 'Stop All', icon: 'fa-stop', action: function () { if (folder || VM) controlMany(shown, 'stop'); else if (window.stopAll) window.stopAll(); } },
         folder ? { label: 'Restart All in Folder', icon: 'fa-refresh', action: function () { controlMany(shown, 'restart'); } } : null,
         'divider',
-        typeof window.checkAll === 'function' ? { label: 'Check for Updates', icon: 'fa-cloud', action: function () { window.checkAll(); } } : null,
-        typeof window.updateAll === 'function' && updates.length ? { label: 'Update All (' + updates.length + ')', icon: 'fa-cloud-download', action: function () { window.updateAll(); } } : null,
+        !VM && typeof window.checkAll === 'function' ? { label: 'Check for Updates', icon: 'fa-cloud', action: function () { window.checkAll(); } } : null,
+        !VM && typeof window.updateAll === 'function' && updates.length ? { label: 'Update All (' + updates.length + ')', icon: 'fa-cloud-download', action: function () { window.updateAll(); } } : null,
         'divider',
         ...sortItems(),
         'divider',
-        typeof window.addContainer === 'function' ? { label: 'Add Container', icon: 'fa-plus', action: function () { window.addContainer(); } } : null,
+        VM ? { label: 'Add VM', icon: 'fa-plus', action: function () { location.href = '/VMs/AddVM'; } }
+          : typeof window.addContainer === 'function' ? { label: 'Add Container', icon: 'fa-plus', action: function () { window.addContainer(); } } : null,
         folder ? 'divider' : null,
         folder ? { label: 'Rename Folder', icon: 'fa-pencil', action: function () { go(null); setTimeout(function () { rename(folder); }); } } : null,
         folder ? { label: 'Remove Folder…', icon: 'fa-trash', danger: true, action: function () { removeFolder(folder); } } : null,
@@ -6473,7 +6594,7 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
       containers.forEach(function (ct) { if (!names.includes(ct.name)) names.push(ct.name); });
       containers.sort(function (a, b) { return names.indexOf(a.name) - names.indexOf(b.name); });
       if (!window.jQuery) return;
-      window.jQuery.post('/plugins/dynamix.docker.manager/include/UserPrefs.php', {
+      window.jQuery.post(ORDER_URL, {
         names: names.join(';') + ';',
         index: names.map(function (name, index) { return index; }).join(';') + ';',
       }).always(function () {
@@ -6563,7 +6684,7 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
 
     function drawPath() {
       path.textContent = '';
-      const top = el('button', 'cabin-dk-crumb' + (place ? '' : ' cabin-here'), 'Docker');
+      const top = el('button', 'cabin-dk-crumb' + (place ? '' : ' cabin-here'), WORD.tab);
       top.type = 'button';
       top.dataset.drop = 'top';
       top.addEventListener('click', function () { go(null); });
@@ -6593,7 +6714,7 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
           shown++;
           if (ct.started && !ct.paused) running++;
         });
-        if (!shown) grid.append(el('p', 'cabin-dk-empty', 'No container matches “' + query + '”.'));
+        if (!shown) grid.append(el('p', 'cabin-dk-empty', 'No ' + WORD.one + ' matches “' + query + '”.'));
       } else if (place) {
         const folder = folderNamed(place);
         const members = shownMembers(folder);
@@ -6602,7 +6723,7 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
           shown++;
           if (ct.started && !ct.paused) running++;
         });
-        if (!members.length) grid.append(el('p', 'cabin-dk-empty', 'This folder is empty. Drag containers onto it, or right-click one and choose Move to.'));
+        if (!members.length) grid.append(el('p', 'cabin-dk-empty', 'This folder is empty. Drag ' + WORD.many + ' onto it, or right-click one and choose Move to.'));
       } else {
         shownFolders().forEach(function (folder) { grid.append(folderTile(folder)); shown++; });
         shownLoose().forEach(function (ct) {
@@ -6614,13 +6735,13 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
       }
       if (loading) {
         grid.querySelectorAll('.cabin-dk-folder .cabin-dk-meta').forEach(function (meta) { meta.textContent = '…'; });
-        if (!place && !query) grid.append(el('p', 'cabin-dk-empty cabin-dk-loading', 'Loading containers…'));
+        if (!place && !query) grid.append(el('p', 'cabin-dk-empty cabin-dk-loading', 'Loading ' + WORD.many + '…'));
         statusText.textContent = 'Loading…';
         paintSelection();
         return;
       }
       const total = query || place ? shown : containers.length;
-      statusText.textContent = (query || place ? shown + (shown === 1 ? ' item' : ' items') : total + (total === 1 ? ' container' : ' containers') + (groups.length ? ', ' + groups.length + (groups.length === 1 ? ' folder' : ' folders') : ''))
+      statusText.textContent = (query || place ? shown + (shown === 1 ? ' item' : ' items') : total + ' ' + (total === 1 ? WORD.one : WORD.many) + (groups.length ? ', ' + groups.length + (groups.length === 1 ? ' folder' : ' folders') : ''))
         + ' · ' + running + ' running';
       // Drop selections that are gone.
       const keys = new Set(Array.from(grid.querySelectorAll('.cabin-dk-item')).map(function (tile) { return tile.dataset.key; }));
@@ -6835,7 +6956,7 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
         const fresh = readContainers(list);
         // Unraid fills its list a moment after the page: until then it holds a spinner (or
         // nothing), which is not "no containers".
-        loading = !fresh.length && !/no docker containers|docker service is not started|not running/i.test(list.textContent) && list.querySelectorAll('tr').length <= 1;
+        loading = !fresh.length && !/no docker containers|docker service is not started|not running|no virtual machines|libvirt/i.test(list.textContent) && list.querySelectorAll('tr').length <= 1;
         // A reloaded list ends what was happening to the containers in it.
         busy.clear();
         containers = fresh;
@@ -30892,7 +31013,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.07.1800 is installed."
+echo "Cabin 2026.12.07.1830 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
