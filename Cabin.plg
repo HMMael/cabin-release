@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.07.2050"
+        version="2026.12.07.2106"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.07.2050
+###2026.12.07.2106
+- Fixed: the plugin installer window kept flipping between finished and installing after an update was done (Unraid rewrites the window's title, which looked like a new task), and the step ticks blinked. It now shows the plugin's own name and icon ("Updating Cabin", not "Updating Update Plugin - Finished"), and its status line keeps Unraid's lines apart.
 - Docker icon view: containers you added yourself (or with Compose) open their web page on double-click and show Open WebUI. When a container's template has no web address, Cabin uses its published port (the most web-like one, skipping databases and the like). Right-click → Set Web Address… changes it for any container; Clear Web Address goes back.
 - Task window: the installer fills the window (steps down the side, status in the middle) instead of leaving empty space below, and with Show Details the log takes the rest of the window.
 - Fixed: the installer layer on Unraid's task window did not appear (the window is fixed in place, which the check for "is it open" missed).
@@ -102,10 +103,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.07.2050" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.07.2106" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.07.2050" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.07.2106" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -491,7 +492,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(in_array($cabin['docker_view'] ?? 'icons', ['icons', 'full', 'compact'], true) ? ($cabin['docker_view'] ?? 'icons') : 'icons') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.07.2050', -4) === '-dev'): ?>
+<?php if (substr('2026.12.07.2106', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -513,7 +514,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.07.2050: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.07.2106: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -1511,6 +1512,11 @@ foreach (($disks ?? []) as $cabinDisk) {
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/changelog.json <<'CABIN_PLUGIN_EOF'
 [
+ {
+  "version": "2026.12.07.2106",
+  "date": "2026-12-07T16:06:04-05:00",
+  "notes": "- Fixed: the plugin installer window kept flipping between finished and installing after an update was done (Unraid rewrites the window's title, which looked like a new task), and the step ticks blinked. It now shows the plugin's own name and icon (\"Updating Cabin\", not \"Updating Update Plugin - Finished\"), and its status line keeps Unraid's lines apart."
+ },
  {
   "version": "2026.12.07.2050",
   "date": "2026-12-07T15:46:08-05:00",
@@ -7294,8 +7300,8 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-install.js <<'CABIN_PLUGIN_E
     STEPS.forEach(function (one, index) {
       const item = parts.steps[one[0]];
       const at = STEPS.findIndex(function (s) { return s[0] === active; });
-      item.classList.toggle('cabin-done', index < at || (done && index <= at));
-      item.classList.toggle('cabin-now', index === at && !done);
+      item.classList.toggle('cabin-done', Boolean(index < at || (done && index <= at)));
+      item.classList.toggle('cabin-now', Boolean(index === at && !done));
     });
   }
 
@@ -7853,6 +7859,8 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-tasks.js <<'CABIN_PLUGIN_EOF
   let layer = null;   // our elements while a task window is open
   let key = '';       // the task the layer was made for
   let detailsOpen = false;
+  let finished = '';
+  let finishedAt = 0;  // 'done' or 'failed' once the task ends: it stays ended while the window is open
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -7872,6 +7880,49 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-tasks.js <<'CABIN_PLUGIN_EOF
     if (value >= 1e6) return Math.round(value / 1e6) + ' MB';
     if (value >= 1e3) return Math.round(value / 1e3) + ' KB';
     return Math.round(value) + ' B';
+  }
+
+  /**
+   * The window's title without Unraid's progress word: Unraid rewrites the title while the task
+   * runs (adding and dropping " - Finished"), and that must not count as a new task.
+   */
+  function titleOf(heading) {
+    if (!heading) return '';
+    const copy = heading.cloneNode(true);
+    copy.querySelectorAll('#pluginProgressTitle, span').forEach(function (node) { node.remove(); });
+    return copy.textContent.replace(/\s*[-–:]\s*(Finished|Done|Running|Error|Failed)?\s*$/i, '').replace(/\s+/g, ' ').trim();
+  }
+
+  /** The output with its line breaks (Unraid separates lines with <br>, not newlines). */
+  function logText(log) {
+    if (!log) return '';
+    const copy = log.cloneNode(true);
+    copy.querySelectorAll('br').forEach(function (br) { br.replaceWith('\n'); });
+    copy.querySelectorAll('p, div, li').forEach(function (block) { block.append('\n'); });
+    return copy.textContent;
+  }
+
+  /** The plugin a task is about, from its output ("plugin: updating: Cabin.plg"). */
+  function pluginName(text) {
+    const match = /plugin:\s*(?:installing|updating|removing|checking|downloading)?:?\s*([A-Za-z0-9._-]+?)\.plg\b/i.exec(text) || /([A-Za-z0-9._-]+?)\.plg\b/i.exec(text);
+    return match ? match[1] : '';
+  }
+
+  /** The plugin's icon as the Plugins page shows it (an image or a Font Awesome icon), if it is there. */
+  function pluginIcon(name) {
+    if (!name) return null;
+    const low = name.toLowerCase();
+    const rows = document.querySelectorAll('#plugin_table tr, table.plugins tr, tr');
+    for (const row of rows) {
+      if (row.closest('.sweet-alert')) continue;
+      const text = (row.textContent || '').toLowerCase();
+      if (!text.includes(low + '.plg') && !(row.id || '').toLowerCase().includes(low)) continue;
+      const image = row.querySelector('img');
+      if (image && image.src) return { src: image.src };
+      const icon = row.querySelector('i.fa, i[class*="fa-"], i[class*="icon-"]');
+      if (icon) return { node: icon.cloneNode(true) };
+    }
+    return null;
   }
 
   /** What the window is for, from its title: a container or a plugin, and its name. */
@@ -7925,6 +7976,7 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-tasks.js <<'CABIN_PLUGIN_EOF
     }
     const names = el('div', 'cabin-inst-names');
     parts.title = el('h3', 'cabin-inst-title', info.verb + ' ' + info.name);
+    parts.named = info.container;
     parts.subtitle = el('p', 'cabin-inst-sub', info.container ? 'Container' : 'Plugin');
     names.append(parts.title, parts.subtitle);
     top.append(parts.icon, names);
@@ -7964,8 +8016,8 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-tasks.js <<'CABIN_PLUGIN_EOF
     const at = parts.steps.findIndex(function (s) { return s[0] === active; });
     parts.steps.forEach(function (one, index) {
       const item = parts.stepItems[one[0]];
-      item.classList.toggle('cabin-done', index < at || (done && index <= at));
-      item.classList.toggle('cabin-now', index === at && !done);
+      item.classList.toggle('cabin-done', Boolean(index < at || (done && index <= at)));
+      item.classList.toggle('cabin-now', Boolean(index === at && !done));
     });
   }
 
@@ -7983,10 +8035,39 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-tasks.js <<'CABIN_PLUGIN_EOF
     const parts = layer.parts;
     const info = parts.info;
     const log = document.getElementById('swaltext');
-    const text = log ? log.textContent : '';
-    const state = document.getElementById('pluginProgressTitle');
-    const done = state ? state.classList.contains('nchan-done') : /_DONE_/.test(text);
-    const failed = state ? state.classList.contains('nchan-error') : false;
+    const text = logText(log);
+    const state = sheet.querySelector('#pluginProgressTitle') || document.getElementById('pluginProgressTitle');
+    if (!info.container && !parts.named) {
+      const name = pluginName(text);
+      if (name) {
+        parts.named = true;
+        info.name = name;
+        parts.title.textContent = info.verb + ' ' + name;
+        const icon = pluginIcon(name);
+        if (icon && icon.src) {
+          const image = el('img');
+          image.alt = '';
+          image.onload = function () { parts.icon.textContent = ''; parts.icon.append(image); parts.icon.classList.add('cabin-has-image'); };
+          image.src = icon.src;
+        } else if (icon && icon.node) {
+          parts.icon.textContent = '';
+          parts.icon.append(icon.node);
+          parts.icon.classList.add('cabin-has-fa');
+        }
+      }
+    }
+    // A new task in the same window (Unraid's "update all" runs one after another): the output
+    // carries on after an ending, so the window is working again.
+    if (finished && text.length > finishedAt + 40 && state && state.classList.contains('nchan-running')) finished = '';
+    if (!finished) {
+      if (state && state.classList.contains('nchan-error')) finished = 'failed';
+      else if (state && state.classList.contains('nchan-done')) finished = 'done';
+      else if (!state && /_DONE_/.test(text)) finished = 'done';
+    }
+    if (finished && !finishedAt) finishedAt = text.length;
+    if (!finished) finishedAt = 0;
+    const done = finished === 'done';
+    const failed = finished === 'failed';
 
     if (done || failed) {
       step(parts, 'summary', false);
@@ -8076,14 +8157,16 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-tasks.js <<'CABIN_PLUGIN_EOF
         layer.node.remove();
         layer = null;
         key = '';
+        finished = '';
       }
       if (sheet) sheet.classList.remove('cabin-task', 'cabin-task-details', 'cabin-task-failed');
       return;
     }
     const heading = sheet.querySelector(':scope > h2');
-    const title = heading ? heading.textContent : '';
+    const title = titleOf(heading);
     if (!layer || key !== title || !sheet.contains(layer.node)) {
       if (layer) layer.node.remove();
+      if (key !== title) finished = '';
       key = title;
       layer = build(sheet, title);
     }
@@ -17630,6 +17713,11 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
         background: var(--tp-subtle);
     }
 
+    & .cabin-inst-icon.cabin-has-fa {
+        font-size: 26px;
+        color: var(--tp-primary);
+        & i { font-size: inherit; line-height: 1; }
+    }
     & .cabin-inst-icon.cabin-has-image {
         background: transparent;
     }
@@ -31191,7 +31279,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.07.2050 is installed."
+echo "Cabin 2026.12.07.2106 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
