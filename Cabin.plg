@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.07.0300"
+        version="2026.12.07.0320"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.07.0300
+###2026.12.07.0320
+- Fixed: the light / dark button in the top bar showed two orange arcs at its sides (Unraid's button edges). The installer window shows the image name without "IMAGE" stuck to it, ticks off finished steps and ends on Summary. Apps: recent searches drop down under the search box when it is empty, like a browser's address bar; click one or use the arrow keys and Enter, × forgets one, Clear forgets all.
 - Speed: Unraid keeps its login session locked while it writes a page, and the browser's other requests (stylesheets, scripts, icons, the top bar's figures, other tabs) wait on that lock. Cabin now lets it go as soon as the page has what it needs from it, so pages load their files in parallel, the top bar keeps working and other tabs no longer freeze while a slow page (such as a container install) is still running. The page fade is shorter and lighter. Installing, editing or updating a container from its form now shows a Mac-style installer window: the container's icon and name, the steps (Download, Unpack, Install, Summary), one progress bar with a plain status line and the time so far, Unraid's output behind Show Details, and Done / View Container Log in the window when it finishes. Unraid's log is also added line by line instead of being rebuilt for every line, which kept a big image's page busy.
 - Docker icon view: Your Order: choose it in the ⋯ menu (or right-click an empty spot) and drag icons where you want them; the order is Unraid's own, so it is also the start order. Sort by Name goes back to A to Z. Motion: icons lift with a little spring under the pointer, a container that is starting or stopping breathes, folders zoom open from their icon and wiggle when you drag something onto them (not with Animations set to None). Animated icons: Change Icon… now has hernandito's animated Unraid icon collection (six colours, searchable), and an SVG address (such as one from that GitHub repository) is kept as a link, so it stays animated. Animated GIFs work too.
 - Container icons: right-click a container in the Docker icon view → Change Icon… to give it any icon (an icon from another container, a symbol, an image from your computer or a web address); Use Original Icon puts Unraid's back. Containers without an icon (compose stacks, your own images) now get one automatically from the dashboard-icons set, matched by name and image (immich_server → Immich, a Valkey image → Valkey). The icons show in the icon view, Unraid's list and the Dashboard.
@@ -94,10 +95,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.07.0300" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.07.0320" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.07.0300" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.07.0320" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -473,7 +474,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(in_array($cabin['docker_view'] ?? 'icons', ['icons', 'full', 'compact'], true) ? ($cabin['docker_view'] ?? 'icons') : 'icons') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.07.0300', -4) === '-dev'): ?>
+<?php if (substr('2026.12.07.0320', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -495,7 +496,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.07.0300: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.07.0320: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -1472,6 +1473,11 @@ foreach (($disks ?? []) as $cabinDisk) {
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/changelog.json <<'CABIN_PLUGIN_EOF'
 [
+ {
+  "version": "2026.12.07.0320",
+  "date": "2026-12-06T22:16:36-05:00",
+  "notes": "- Fixed: the light / dark button in the top bar showed two orange arcs at its sides (Unraid's button edges). The installer window shows the image name without \"IMAGE\" stuck to it, ticks off finished steps and ends on Summary. Apps: recent searches drop down under the search box when it is empty, like a browser's address bar; click one or use the arrow keys and Enter, × forgets one, Clear forgets all."
+ },
  {
   "version": "2026.12.07.0300",
   "date": "2026-12-06T22:04:57-05:00",
@@ -5336,9 +5342,168 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-apps.js <<'CABIN_PLUGIN_EOF'
     });
   }
 
+
+  /**
+   * Recent searches, like a browser's address bar: focus an empty search box (the header's
+   * inline one or the search window's) and the last searches drop down under it. Click one, or
+   * use the arrow keys and Enter, to search again; × forgets one, Clear forgets all. A search
+   * counts once it has stood for a moment (Community Applications searches while you type, so
+   * "imm" on the way to "immich" is not kept). Kept per browser.
+   */
+  const RECENT_KEY = 'cabin-ca-recent';
+  const RECENT_MAX = 8;
+
+  function recentList() {
+    try {
+      const list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+      return Array.isArray(list) ? list.filter(function (term) { return typeof term === 'string' && term; }) : [];
+    } catch (error) { return []; }
+  }
+
+  function recentSave(list) {
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, RECENT_MAX))); } catch (error) { /* storage blocked */ }
+  }
+
+  function remember(term) {
+    const lower = term.toLowerCase();
+    // A newer, longer search replaces the shorter ones it grew from.
+    recentSave([term].concat(recentList().filter(function (old) {
+      const o = old.toLowerCase();
+      return o !== lower && !lower.startsWith(o);
+    })));
+  }
+
+  function recentSearches() {
+    if (typeof window.doSearch !== 'function' || window.doSearch.cabinRecent) return;
+    const original = window.doSearch;
+    let pending = 0;
+    const wrapped = function (button, newSearch) {
+      const result = original.apply(this, arguments);
+      const box = document.getElementById('searchBox');
+      const term = String(typeof newSearch === 'string' ? newSearch : (box ? box.value : '')).trim();
+      clearTimeout(pending);
+      if (term.length >= 2) pending = setTimeout(function () { remember(term); }, 1500);
+      return result;
+    };
+    wrapped.cabinRecent = true;
+    window.doSearch = wrapped;
+
+    const menu = document.createElement('div');
+    menu.className = 'cabin-recent';
+    menu.setAttribute('role', 'listbox');
+    menu.hidden = true;
+    document.body.append(menu);
+    let input = null;
+    let active = -1;
+
+    const close = function () { menu.hidden = true; active = -1; };
+    const run = function (term) {
+      close();
+      const box = document.getElementById('searchBox');
+      if (box) box.value = term;
+      const inline = document.getElementById('caInlineSearchBox');
+      if (inline) inline.value = term;
+      remember(term);
+      if (typeof window.doSearch === 'function') window.doSearch(false, term);
+    };
+    const paint = function () {
+      menu.querySelectorAll('.cabin-recent-item').forEach(function (item, index) {
+        item.classList.toggle('cabin-on', index === active);
+        item.setAttribute('aria-selected', String(index === active));
+      });
+    };
+    const open = function (field) {
+      const list = recentList();
+      if (!list.length || field.value.trim()) { close(); return; }
+      input = field;
+      menu.textContent = '';
+      const head = document.createElement('div');
+      head.className = 'cabin-recent-head';
+      const title = document.createElement('span');
+      title.textContent = 'Recent searches';
+      const clear = document.createElement('button');
+      clear.type = 'button';
+      clear.textContent = 'Clear';
+      clear.addEventListener('mousedown', function (event) {
+        event.preventDefault();
+        recentSave([]);
+        close();
+      });
+      head.append(title, clear);
+      menu.append(head);
+      list.forEach(function (term) {
+        const item = document.createElement('div');
+        item.className = 'cabin-recent-item';
+        item.setAttribute('role', 'option');
+        const icon = document.createElement('i');
+        icon.className = 'fa fa-clock-o';
+        const label = document.createElement('span');
+        label.textContent = term;
+        const forget = document.createElement('button');
+        forget.type = 'button';
+        forget.className = 'cabin-recent-forget';
+        forget.title = 'Remove from recent searches';
+        forget.setAttribute('aria-label', 'Remove ' + term);
+        forget.innerHTML = '&times;';
+        forget.addEventListener('mousedown', function (event) {
+          event.preventDefault();
+          event.stopPropagation();
+          recentSave(recentList().filter(function (old) { return old !== term; }));
+          open(field);
+        });
+        item.append(icon, label, forget);
+        item.addEventListener('mousedown', function (event) {
+          event.preventDefault();
+          run(term);
+        });
+        menu.append(item);
+      });
+      const box = field.getBoundingClientRect();
+      menu.style.left = Math.round(box.left) + 'px';
+      menu.style.top = Math.round(box.bottom + 6) + 'px';
+      menu.style.width = Math.max(240, Math.round(box.width)) + 'px';
+      active = -1;
+      menu.hidden = false;
+    };
+
+    document.addEventListener('focusin', function (event) {
+      if (event.target.matches && event.target.matches('#searchBox, #caInlineSearchBox')) open(event.target);
+    });
+    document.addEventListener('focusout', function (event) {
+      if (event.target === input) setTimeout(close, 120);
+    });
+    document.addEventListener('input', function (event) {
+      if (event.target === input) {
+        if (event.target.value.trim()) close(); else open(event.target);
+      }
+    });
+    document.addEventListener('keydown', function (event) {
+      if (menu.hidden || event.target !== input) return;
+      const items = menu.querySelectorAll('.cabin-recent-item');
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        event.stopPropagation();
+        active = (active + (event.key === 'ArrowDown' ? 1 : -1) + items.length + 1) % (items.length + 1);
+        if (active === items.length) active = -1;
+        paint();
+      } else if (event.key === 'Enter' && active >= 0) {
+        event.preventDefault();
+        event.stopPropagation();
+        run(items[active].querySelector('span').textContent);
+      } else if (event.key === 'Escape') {
+        close();
+      }
+    }, true);
+    window.addEventListener('resize', close);
+    document.addEventListener('scroll', function (event) { if (!menu.contains(event.target)) close(); }, true);
+  }
+
   function start() {
     const area = document.querySelector('.mainArea');
     if (!area) return;
+    // Community Applications sets up its search after the page loads.
+    recentSearches();
+    setTimeout(recentSearches, 1500);
     let queued = false;
     new MutationObserver(function () {
       if (queued) return;
@@ -6809,7 +6974,9 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-install.js <<'CABIN_PLUGIN_E
 
     // Name, icon and what is being done.
     const legend = sets.length ? (sets[0].querySelector('legend') || {}).textContent || '' : '';
-    const image = (/Pulling image:\s*(\S+)/.exec(text) || [])[1] || '';
+    // From the legend itself: in the page's text the first layer line follows it with no space.
+    const pullLegend = sets.map(function (set) { return (set.querySelector('legend') || {}).textContent || ''; }).find(function (t) { return /Pulling image:/.test(t); }) || '';
+    const image = (/Pulling image:\s*(\S+)/.exec(pullLegend) || [])[1] || '';
     const command = sets.find(function (set) { return /Command execution/.test(set.textContent); });
     const name = command ? ((/--name=['"]?([^'"\s]+)/.exec(command.textContent) || [])[1] || '') : '';
     const icon = command ? (/net\.unraid\.docker\.icon=['"]?(https?:\/\/[^'"\s]+)/.exec(command.textContent) || [])[1] : '';
@@ -6888,7 +7055,7 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-install.js <<'CABIN_PLUGIN_E
     parts.note.textContent = finished ? '' : (seconds < 60 ? seconds + ' s' : Math.floor(seconds / 60) + ' min ' + (seconds % 60) + ' s') + ' so far';
 
     if (finished) {
-      step('summary', true);
+      step('summary', false);
       progress(1);
       parts.track.hidden = true;
       parts.hint.textContent = '';
@@ -16803,8 +16970,20 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
     }
 
     & .cabin-inst-steps li.cabin-done::before {
-        border-color: transparent;
-        background: color-mix(in srgb, var(--tp-text) 35%, transparent);
+        content: "\2713";
+        display: grid;
+        place-items: center;
+        border: 0;
+        color: #30c15a;
+        font-size: 1.3rem;
+        font-weight: 800;
+        line-height: 1;
+    }
+
+    & .cabin-inst-failed .cabin-inst-steps li.cabin-now::before {
+        border-color: var(--tp-danger);
+        background: var(--tp-danger);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--tp-danger) 25%, transparent);
     }
 
     & .cabin-inst-steps li.cabin-now {
@@ -17075,6 +17254,104 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
         transform: translateX(340%);
     }
 }
+
+/* Recent searches under the Apps search box (scripts/cabin-apps.js). */
+:root:is(.Theme--black, .Theme--white) .cabin-recent {
+    position: fixed;
+    z-index: 100001;
+    padding: 0.5rem;
+    border: 1px solid color-mix(in srgb, var(--tp-text) 12%, transparent);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--tp-elevated) 88%, transparent);
+    box-shadow: 0 12px 34px rgb(0 0 0 / 0.24), 0 1px 3px rgb(0 0 0 / 0.12);
+    backdrop-filter: blur(24px) saturate(1.6);
+    -webkit-backdrop-filter: blur(24px) saturate(1.6);
+    text-align: left;
+
+    & .cabin-recent-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.4rem 0.8rem 0.6rem;
+        color: var(--tp-muted);
+        font: 600 1.1rem var(--tp-font-body);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+    }
+
+    & .cabin-recent-head button {
+        min-width: 0;
+        height: auto;
+        margin: 0;
+        padding: 0.2rem 0.4rem;
+        border: 0;
+        color: var(--tp-primary);
+        background: transparent;
+        background-image: none;
+        box-shadow: none;
+        font: 600 1.2rem var(--tp-font-body);
+        letter-spacing: 0;
+        text-transform: none;
+        cursor: pointer;
+    }
+
+    & .cabin-recent-item {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        padding: 0.7rem 0.8rem;
+        border-radius: 8px;
+        color: var(--tp-text);
+        font-size: 1.4rem;
+        cursor: pointer;
+    }
+
+    & .cabin-recent-item > span {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    & .cabin-recent-item .fa {
+        color: var(--tp-muted);
+    }
+
+    & .cabin-recent-item:hover,
+    & .cabin-recent-item.cabin-on {
+        background: color-mix(in srgb, var(--tp-text) 8%, transparent);
+    }
+
+    & .cabin-recent-forget {
+        display: grid;
+        place-items: center;
+        width: 2.2rem;
+        min-width: 0;
+        height: 2.2rem;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        color: var(--tp-muted);
+        background: transparent;
+        background-image: none;
+        box-shadow: none;
+        font-size: 1.6rem;
+        line-height: 1;
+        opacity: 0;
+        cursor: pointer;
+    }
+
+    & .cabin-recent-item:is(:hover, .cabin-on) .cabin-recent-forget {
+        opacity: 1;
+    }
+
+    & .cabin-recent-forget:hover {
+        color: var(--tp-text);
+        background: color-mix(in srgb, var(--tp-text) 12%, transparent);
+    }
+}
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/styles/enhance.css <<'CABIN_PLUGIN_EOF'
 /* Elements added by scripts/enhance.js. Falls back to Unraid's own variables when the
@@ -17339,7 +17616,11 @@ button.tp-fv-beta.tp-fv-conflict > .fa,
     color: var(--tp-muted, var(--alt-text-color));
     font-size: 1.6rem;
     background-color: var(--tp-elevated, transparent);
+    /* Unraid's buttons draw their coloured edges with background images: none here, or they
+       show as two arcs at the sides of the round button. */
+    background-image: none !important;
     box-shadow: none;
+    outline: none;
     cursor: pointer;
     transition: border-color 0.35s, color 0.35s;
 }
@@ -30128,7 +30409,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.07.0300 is installed."
+echo "Cabin 2026.12.07.0320 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
