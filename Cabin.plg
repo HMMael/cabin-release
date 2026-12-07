@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.07.1850"
+        version="2026.12.07.2050"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.07.1850
+###2026.12.07.2050
+- Docker icon view: containers you added yourself (or with Compose) open their web page on double-click and show Open WebUI. When a container's template has no web address, Cabin uses its published port (the most web-like one, skipping databases and the like). Right-click → Set Web Address… changes it for any container; Clear Web Address goes back.
 - Task window: the installer fills the window (steps down the side, status in the middle) instead of leaving empty space below, and with Show Details the log takes the rest of the window.
 - Fixed: the installer layer on Unraid's task window did not appear (the window is fixed in place, which the check for "is it open" missed).
 - VMs page in the same Finder style as Docker (new default): each VM an icon, your VM folders among them, back / forward and a path, drag to file or arrange, search, icon size. Right-click a VM for Unraid's own VM menu (console, start, stop, snapshots, edit, …) with Move to added; double-click opens a running VM's console or starts a stopped one. Folders: Start / Stop / Restart All, Rename, Change Icon, Remove. Settings → Cabin → VMs page chooses icons or the list.
@@ -101,10 +102,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.07.1850" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.07.2050" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.07.1850" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.07.2050" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -401,6 +402,8 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinVmGroups = <?= json_encode($cabinGroups['vm'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
 <?php $cabinCtIcons = json_decode((string) @file_get_contents("$cabinCustomDir/docker-icons.json"), true); ?>
 <script>window.cabinContainerIcons = <?= json_encode((object) (is_array($cabinCtIcons['icons'] ?? null) ? $cabinCtIcons['icons'] : []), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?>;</script>
+<?php $cabinCtWeb = json_decode((string) @file_get_contents("$cabinCustomDir/docker-webui.json"), true); ?>
+<script>window.cabinContainerWeb = <?= json_encode((object) (is_array($cabinCtWeb['web'] ?? null) ? $cabinCtWeb['web'] : []), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?>;</script>
 <script>window.cabinDecimalMark = <?= json_encode(substr((string) ($display['number'] ?? '.,'), 0, 1) ?: '.') ?>;</script>
 <?php
     // FolderView installed: the switch above the Docker list chooses between its folders and the
@@ -488,7 +491,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(in_array($cabin['docker_view'] ?? 'icons', ['icons', 'full', 'compact'], true) ? ($cabin['docker_view'] ?? 'icons') : 'icons') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.07.1850', -4) === '-dev'): ?>
+<?php if (substr('2026.12.07.2050', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -510,7 +513,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.07.1850: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.07.2050: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -1508,6 +1511,11 @@ foreach (($disks ?? []) as $cabinDisk) {
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/changelog.json <<'CABIN_PLUGIN_EOF'
 [
+ {
+  "version": "2026.12.07.2050",
+  "date": "2026-12-07T15:46:08-05:00",
+  "notes": "- Docker icon view: containers you added yourself (or with Compose) open their web page on double-click and show Open WebUI. When a container's template has no web address, Cabin uses its published port (the most web-like one, skipping databases and the like). Right-click → Set Web Address… changes it for any container; Clear Web Address goes back."
+ },
  {
   "version": "2026.12.07.1850",
   "date": "2026-12-07T12:27:06-05:00",
@@ -3909,6 +3917,61 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
 echo json_encode(['icons' => (object) $icons], JSON_UNESCAPED_SLASHES);
 CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/include/container-web.php <<'CABIN_PLUGIN_EOF'
+<?php
+// Web addresses set for single containers in the Docker tab's icon view ("Set Web Address…"),
+// for containers whose template has no WebUI (added by hand, or by Compose).
+//   GET                              {"web": {"<container>": "<url>", ...}}
+//   POST name=<container> url=<url>  sets it; an empty url goes back to Unraid's own (or the guess)
+// Unraid checks its csrf_token on every POST before this runs.
+
+header('Content-Type: application/json');
+header('Cache-Control: no-store');
+
+const CABIN_CONTAINER_WEB_FILE = '/boot/config/plugins/Cabin/docker-webui.json';
+
+function cabin_ct_web_valid_name($name): bool
+{
+    return is_string($name) && preg_match('/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/', $name) === 1;
+}
+
+function cabin_ct_web_valid_url($url): bool
+{
+    return is_string($url) && strlen($url) <= 500 && preg_match('#^https?://[^\s"\'<>`\\\\]+$#i', $url) === 1;
+}
+
+function cabin_ct_web_load(): array
+{
+    $stored = json_decode((string) @file_get_contents(CABIN_CONTAINER_WEB_FILE), true);
+    $web = [];
+    foreach (is_array($stored['web'] ?? null) ? $stored['web'] : [] as $name => $url) {
+        if (cabin_ct_web_valid_name($name) && cabin_ct_web_valid_url($url)) $web[$name] = $url;
+    }
+    return $web;
+}
+
+$web = cabin_ct_web_load();
+
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    $name = (string) ($_POST['name'] ?? '');
+    $url = trim((string) ($_POST['url'] ?? ''));
+    if (!cabin_ct_web_valid_name($name) || ($url !== '' && !cabin_ct_web_valid_url($url))) {
+        http_response_code(400);
+        echo json_encode(['error' => 'a container name and an address starting with http:// or https://, please']);
+        exit;
+    }
+    if ($url === '') unset($web[$name]); else $web[$name] = $url;
+    ksort($web);
+    if (!is_dir(dirname(CABIN_CONTAINER_WEB_FILE))) mkdir(dirname(CABIN_CONTAINER_WEB_FILE), 0755, true);
+    if (file_put_contents(CABIN_CONTAINER_WEB_FILE, json_encode(['web' => (object) $web], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n", LOCK_EX) === false) {
+        http_response_code(500);
+        echo json_encode(['error' => 'could not write ' . CABIN_CONTAINER_WEB_FILE]);
+        exit;
+    }
+}
+
+echo json_encode(['web' => (object) $web], JSON_UNESCAPED_SLASHES);
+CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/include/cpu.php <<'CABIN_PLUGIN_EOF'
 <?php
 // Processor counters for the Dashboard's processor tile, used when the Unraid API sends no
@@ -5796,6 +5859,9 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
   const BASE = ((document.currentScript && document.currentScript.src) || '').replace(/\/scripts\/[^/]*$/, '');
   const GROUPS_URL = BASE + '/include/docker-groups.php' + (VM ? '?type=vm' : '');
   const GROUP_ICON_URL = BASE + '/include/group-icons.php';
+  const WEB_URL = BASE + '/include/container-web.php';
+  /** Web addresses set with "Set Web Address…", by container name. */
+  let customWeb = window.cabinContainerWeb && typeof window.cabinContainerWeb === 'object' && !Array.isArray(window.cabinContainerWeb) ? window.cabinContainerWeb : {};
   const EVENTS_URL = '/plugins/dynamix.docker.manager/include/Events.php';
   const root = document.documentElement;
   const coarse = window.matchMedia('(pointer: coarse)');
@@ -5944,6 +6010,44 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
     return found;
   }
 
+  // Container ports that are not web pages (databases, MQTT, DNS, SSH, ...).
+  const NOT_WEB = new Set([21, 22, 23, 25, 53, 110, 143, 389, 465, 587, 636, 993, 995, 1433, 1883, 1900, 3306, 3478, 5353, 5432, 6379, 8883, 9092, 11211, 27017, 51820]);
+  // Container ports that usually are, most likely first.
+  const WEB_FIRST = [80, 443, 8080, 8443, 3000, 5000, 8000, 8096, 8123, 9000, 9443, 8081, 8888];
+
+  /**
+   * A web address for a container whose template has none, from the ports Unraid lists in its
+   * row: the published port of its most web-like container port (http, or https for 443-style
+   * ports). Nothing when no port is published (host network, or none at all).
+   */
+  function guessWeb(row) {
+    if (!row) return '';
+    const cells = Array.prototype.slice.call(row.children);
+    let inner = [];
+    let outer = [];
+    cells.forEach(function (cell) {
+      const text = cell.innerText || cell.textContent || '';
+      const mapped = text.match(/\d{1,3}(?:\.\d{1,3}){3}:\d{1,5}/g);
+      if (mapped && !outer.length && /^\s*\d{1,3}(?:\.\d{1,3}){3}:\d/.test(text)) outer = mapped;
+      const own = text.match(/\b\d{1,5}:(?:TCP|UDP)\b/gi);
+      if (own && !inner.length) inner = own;
+    });
+    if (!outer.length) return '';
+    const pairs = outer.map(function (hostPort, i) {
+      const own = String(inner[i] || '');
+      return { host: hostPort, port: parseInt(own, 10) || parseInt(hostPort.split(':')[1], 10), udp: /udp/i.test(own) };
+    }).filter(function (pair) { return !pair.udp && !NOT_WEB.has(pair.port); });
+    if (!pairs.length) return '';
+    pairs.sort(function (a, b) {
+      const ra = WEB_FIRST.indexOf(a.port);
+      const rb = WEB_FIRST.indexOf(b.port);
+      return (ra < 0 ? 99 : ra) - (rb < 0 ? 99 : rb);
+    });
+    const best = pairs[0];
+    const secure = best.port === 443 || best.port === 8443 || best.port === 9443;
+    return (secure ? 'https://' : 'http://') + best.host + '/';
+  }
+
   function readContainers(list) {
     if (VM) return readVMs(list);
     const found = [];
@@ -5963,7 +6067,8 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
         paused: Boolean(args[4]),
         update: Number(args[5]) || 0,
         autostart: Boolean(args[6]),
-        webui: typeof args[7] === 'string' && args[7] !== '#' ? args[7] : '',
+        unraidWebui: typeof args[7] === 'string' && args[7] !== '#' ? args[7] : '',
+        guessWebui: guessWeb(row),
         tswebui: typeof args[8] === 'string' && args[8] !== '#' ? args[8] : '',
         shell: args[9] || 'sh',
         id: String(args[10] || ''),
@@ -5977,7 +6082,14 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
         stack: stack ? stack[1].trim() : '',
       });
     });
+    found.forEach(setWeb);
     return found;
+  }
+
+  /** The address a container opens: one set in Cabin, else Unraid's (its template), else the guess. */
+  function setWeb(ct) {
+    ct.customWebui = customWeb[ct.name] || '';
+    ct.webui = ct.customWebui || ct.unraidWebui || ct.guessWebui || '';
   }
 
   // ---- Folders: Cabin's application groups ---------------------------------------------------
@@ -6237,6 +6349,32 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
       draw();
     }
 
+    function saveWeb(ct, url) {
+      if (url) customWeb[ct.name] = url; else delete customWeb[ct.name];
+      window.cabinContainerWeb = customWeb;
+      containers.forEach(setWeb);
+      draw();
+      const body = new URLSearchParams({ name: ct.name, url: url, csrf_token: window.csrf_token || '' });
+      fetch(WEB_URL, { method: 'POST', body: body, credentials: 'same-origin' }).then(function (response) {
+        if (!response.ok) return response.json().catch(function () { return {}; }).then(function (data) { throw new Error(data.error || 'HTTP ' + response.status); });
+      }).catch(function (error) {
+        ask({ title: 'Web address not saved', message: 'The server did not accept it (' + error.message + ').', confirmLabel: 'OK', hideCancel: true });
+      });
+    }
+
+    function changeWeb(ct) {
+      ask({
+        title: 'Web address for ' + ct.name,
+        message: ct.customWebui ? 'Double-click opens this address.' : (ct.unraidWebui ? 'This is the address from the container\'s template.' : (ct.guessWebui ? 'Cabin guessed this from the container\'s port.' : 'The container has no published port, so Cabin can\'t guess one.')),
+        input: { value: ct.webui || 'http://' + (location.hostname.match(/^(\d+)-(\d+)-(\d+)-(\d+)\./) ? location.hostname.split('.')[0].replace(/-/g, '.') : location.hostname) + ':', placeholder: 'http://192.168.1.125:8080', maxLength: 500 },
+        validate: function (text) { return /^https?:\/\/[^\s"'<>`\\]+$/i.test(text) ? '' : 'Start it with http:// or https://, with no spaces.'; },
+        confirmLabel: 'Save',
+      }).then(function (url) {
+        if (!url || url === ct.webui) return;
+        saveWeb(ct, url === ct.unraidWebui ? '' : url);
+      });
+    }
+
     function changeContainerIcon(ct) {
       window.cabinPickGroupIcon({ name: ct.name }, 'docker').then(function (icon) {
         if (icon === null) return;
@@ -6409,6 +6547,8 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
         typeof window.openTerminal === 'function' ? { label: 'Logs', icon: 'fa-navicon', action: function () { window.openTerminal('docker', ct.name, '.log'); } } : null,
         ct.template && !ct.stack && typeof window.editContainer === 'function' ? { label: 'Edit', icon: 'fa-wrench', action: function () { window.editContainer(ct.name, ct.template); } } : null,
         { label: 'Move to', icon: 'fa-folder-o', items: moveItems([ct.name]) },
+        { label: 'Set Web Address…', icon: 'fa-link', action: function () { changeWeb(ct); } },
+        ct.customWebui ? { label: ct.unraidWebui ? 'Use Template Web Address' : 'Clear Web Address', icon: 'fa-undo', action: function () { saveWeb(ct, ''); } } : null,
         typeof window.cabinPickGroupIcon === 'function' && window.cabinCtIcons ? { label: 'Change Icon…', icon: 'fa-picture-o', action: function () { changeContainerIcon(ct); } } : null,
         window.cabinCtIcons && window.cabinCtIcons.get(ct.name) ? { label: 'Use Original Icon', icon: 'fa-undo', action: function () { saveContainerIcon(ct, ''); } } : null,
         'divider',
@@ -31051,7 +31191,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.07.1850 is installed."
+echo "Cabin 2026.12.07.2050 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
