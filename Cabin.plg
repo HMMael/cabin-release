@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.07.1730"
+        version="2026.12.07.1800"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.07.1730
+###2026.12.07.1800
+- Docker's Update button and plugin installs, updates and removals now show the Mac installer window too (on top of Unraid's task window): the app's icon and name, the steps, a progress bar with a plain status (for a container: download size, layers, stopping, starting), Unraid's output behind Show Details, and a tick or a cross at the end. Minimize and Dismiss work as before.
 - Checked in light mode and at phone size on the server. Apps: on phones (and whenever Community Applications loads slowly) the App Store look and recent searches did not start; they now wait for it. Docker icon view: says "Loading containers…" until Unraid has filled its list, instead of "0 containers" and empty folders for a moment. Installer window: the steps fit across a phone screen.
 - Speed, measured on your server: the pages themselves are quick in the browser (no stalls, 60 frames a second); the wait is Unraid building each page, about half a second. Cabin now starts loading a page from the menu or a Settings / Tools tile while the pointer rests on it (Chrome, Edge and Arc), so most of that wait is gone by the click; Settings → Cabin → Load pages ahead turns it off. The top bar's CPU figure is now measured since the last refresh, so it answers at once instead of taking a quarter of a second each time.
 - Fixed: the light / dark button in the top bar showed two orange arcs at its sides (Unraid's button edges). The installer window shows the image name without "IMAGE" stuck to it, ticks off finished steps and ends on Summary. Apps: recent searches drop down under the search box when it is empty, like a browser's address bar; click one or use the arrow keys and Enter, × forgets one, Clear forgets all.
@@ -97,10 +98,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.07.1730" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.07.1800" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.07.1730" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.07.1800" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -165,6 +166,7 @@ if (isset($themeHelper) && method_exists($themeHelper, 'isTopNavTheme') && !$the
 <link type="text/css" rel="stylesheet" href="<?php autov('/plugins/Cabin/styles/cabin-icons.css') ?>">
 <link type="text/css" rel="stylesheet" href="<?php autov('/plugins/Cabin/styles/cabin-layout.css') ?>">
 <script defer src="<?php autov('/plugins/Cabin/scripts/cabin.js') ?>"></script>
+<script defer src="<?php autov('/plugins/Cabin/scripts/cabin-tasks.js') ?>"></script>
 <?php if (($cabin['prefetch'] ?? 'yes') === 'yes'): ?>
 <!-- Speed: Unraid takes about half a second to build a page. Chrome, Edge and Arc start loading a
      page in the menu (or a Settings / Tools tile) while the pointer rests on it, so most of that
@@ -482,7 +484,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(in_array($cabin['docker_view'] ?? 'icons', ['icons', 'full', 'compact'], true) ? ($cabin['docker_view'] ?? 'icons') : 'icons') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.07.1730', -4) === '-dev'): ?>
+<?php if (substr('2026.12.07.1800', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -504,7 +506,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.07.1730: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.07.1800: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -1492,6 +1494,11 @@ foreach (($disks ?? []) as $cabinDisk) {
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/changelog.json <<'CABIN_PLUGIN_EOF'
 [
+ {
+  "version": "2026.12.07.1800",
+  "date": "2026-12-07T12:15:52-05:00",
+  "notes": "- Docker's Update button and plugin installs, updates and removals now show the Mac installer window too (on top of Unraid's task window): the app's icon and name, the steps, a progress bar with a plain status (for a container: download size, layers, stopping, starting), Unraid's output behind Show Details, and a tick or a cross at the end. Minimize and Dismiss work as before."
+ },
  {
   "version": "2026.12.07.1730",
   "date": "2026-12-07T12:08:17-05:00",
@@ -7548,6 +7555,269 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-shares.js <<'CABIN_PLUGIN_EO
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
+})();
+CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-tasks.js <<'CABIN_PLUGIN_EOF'
+/*
+ * Cabin: Unraid's task window (updating a container from the Docker page's Update button,
+ * installing, updating or removing a plugin) as a Mac installer window, like the container
+ * installer (cabin-install.js): the app's icon and name, the steps, one progress bar with a plain
+ * status line, and Unraid's own output behind "Show Details".
+ *
+ * Unraid draws that window (a SweetAlert sheet with the class "nchan", the output streaming into
+ * <pre id="swaltext">, the state in #pluginProgressTitle, Dismiss and minimize as its own
+ * controls). This only adds a layer on top while that window is open and reads the output to
+ * say where things stand; everything Unraid does with the window keeps working. The same sheet
+ * shows Unraid's other dialogs too, so the layer comes off whenever it shows something else.
+ */
+(function () {
+  'use strict';
+
+  const CDN = 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/';
+  const DOCKER_STEPS = [['download', 'Download'], ['unpack', 'Unpack'], ['install', 'Install'], ['summary', 'Summary']];
+  const PLUGIN_STEPS = [['download', 'Download'], ['install', 'Install'], ['summary', 'Summary']];
+
+  let layer = null;   // our elements while a task window is open
+  let key = '';       // the task the layer was made for
+  let detailsOpen = false;
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function bytes(text) {
+    const match = /([\d.]+)\s*(B|KB|MB|GB|TB)\b/i.exec(text || '');
+    if (!match) return 0;
+    return parseFloat(match[1]) * { B: 1, KB: 1e3, MB: 1e6, GB: 1e9, TB: 1e12 }[match[2].toUpperCase()];
+  }
+
+  function size(value) {
+    if (value >= 1e9) return (value / 1e9).toFixed(1) + ' GB';
+    if (value >= 1e6) return Math.round(value / 1e6) + ' MB';
+    if (value >= 1e3) return Math.round(value / 1e3) + ' KB';
+    return Math.round(value) + ' B';
+  }
+
+  /** What the window is for, from its title: a container or a plugin, and its name. */
+  function kindOf(title) {
+    const container = /container/i.test(title) && !/plugin/i.test(title);
+    const name = (title.split(':').slice(1).join(':') || '').trim();
+    let verb = 'Working on';
+    if (/remove|uninstall|delete/i.test(title)) verb = 'Removing';
+    else if (/update/i.test(title)) verb = 'Updating';
+    else if (/install|add/i.test(title)) verb = 'Installing';
+    return { container: container, name: name || title.trim(), verb: verb };
+  }
+
+  /** The container's icon as the page shows it (Docker tab, Dashboard), else a guess. */
+  function containerIcon(name) {
+    const hands = document.querySelectorAll('span.hand[onclick]');
+    for (const hand of hands) {
+      const call = (hand.getAttribute('onclick') || '').match(/addDockerContainerContext\('((?:\\.|[^'\\])*)'/);
+      if (call && call[1].replace(/\\(.)/g, '$1') === name) {
+        const image = hand.querySelector('img');
+        if (image && !/question\.png/.test(image.src)) return image.src;
+      }
+    }
+    return CDN + name.toLowerCase().replace(/[^a-z0-9]+/g, '-').split('-')[0] + '.png';
+  }
+
+  function build(sheet, title) {
+    const info = kindOf(title);
+    const steps = info.container ? DOCKER_STEPS : PLUGIN_STEPS;
+    const parts = { info: info, steps: steps, stepItems: {} };
+    sheet.classList.add('cabin-task');
+
+    const head = el('div', 'cabin-task-layer');
+    const side = el('ol', 'cabin-inst-steps');
+    steps.forEach(function (step) {
+      const item = el('li', '', step[1]);
+      parts.stepItems[step[0]] = item;
+      side.append(item);
+    });
+    const main = el('div', 'cabin-task-main');
+    const top = el('div', 'cabin-inst-head');
+    parts.icon = el('span', 'cabin-inst-icon');
+    parts.icon.innerHTML = info.container
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v3a2 2 0 1 0 4 0V3h2v18H3V3h2v3a2 2 0 1 0 4 0Z"/></svg>';
+    if (info.container) {
+      const image = el('img');
+      image.alt = '';
+      image.onload = function () { parts.icon.textContent = ''; parts.icon.append(image); parts.icon.classList.add('cabin-has-image'); };
+      image.src = containerIcon(info.name);
+    }
+    const names = el('div', 'cabin-inst-names');
+    parts.title = el('h3', 'cabin-inst-title', info.verb + ' ' + info.name);
+    parts.subtitle = el('p', 'cabin-inst-sub', info.container ? 'Container' : 'Plugin');
+    names.append(parts.title, parts.subtitle);
+    top.append(parts.icon, names);
+
+    const stage = el('div', 'cabin-inst-stage');
+    parts.status = el('p', 'cabin-inst-status', 'Starting…');
+    parts.track = el('div', 'cabin-inst-track cabin-indeterminate');
+    parts.fill = el('div', 'cabin-inst-fill');
+    parts.track.append(parts.fill);
+    parts.result = el('div', 'cabin-inst-result');
+    parts.result.hidden = true;
+    stage.append(parts.result, parts.status, parts.track);
+
+    parts.toggle = el('button', 'cabin-inst-toggle');
+    parts.toggle.type = 'button';
+    parts.toggle.innerHTML = '<span>Show Details</span>';
+    parts.toggle.setAttribute('aria-expanded', String(detailsOpen));
+    parts.toggle.addEventListener('click', function () {
+      detailsOpen = !detailsOpen;
+      sheet.classList.toggle('cabin-task-details', detailsOpen);
+      parts.toggle.setAttribute('aria-expanded', String(detailsOpen));
+      parts.toggle.firstChild.textContent = detailsOpen ? 'Hide Details' : 'Show Details';
+      const log = document.getElementById('swaltext');
+      if (detailsOpen && log) log.scrollTop = log.scrollHeight;
+    });
+    parts.toggle.firstChild.textContent = detailsOpen ? 'Hide Details' : 'Show Details';
+    sheet.classList.toggle('cabin-task-details', detailsOpen);
+
+    main.append(top, stage, parts.toggle);
+    head.append(side, main);
+    const heading = sheet.querySelector(':scope > h2');
+    (heading || sheet.firstChild).after(head);
+    return { node: head, parts: parts };
+  }
+
+  function step(parts, active, done) {
+    const at = parts.steps.findIndex(function (s) { return s[0] === active; });
+    parts.steps.forEach(function (one, index) {
+      const item = parts.stepItems[one[0]];
+      item.classList.toggle('cabin-done', index < at || (done && index <= at));
+      item.classList.toggle('cabin-now', index === at && !done);
+    });
+  }
+
+  function progress(parts, fraction) {
+    if (fraction === null) {
+      parts.track.classList.add('cabin-indeterminate');
+      return;
+    }
+    parts.track.classList.remove('cabin-indeterminate');
+    parts.fill.style.width = Math.max(0, Math.min(100, fraction * 100)) + '%';
+  }
+
+  /** Reads the output so far. */
+  function update(sheet) {
+    const parts = layer.parts;
+    const info = parts.info;
+    const log = document.getElementById('swaltext');
+    const text = log ? log.textContent : '';
+    const state = document.getElementById('pluginProgressTitle');
+    const done = state ? state.classList.contains('nchan-done') : /_DONE_/.test(text);
+    const failed = state ? state.classList.contains('nchan-error') : false;
+
+    if (done || failed) {
+      step(parts, 'summary', false);
+      parts.track.hidden = true;
+      parts.result.hidden = false;
+      parts.result.className = 'cabin-inst-result ' + (failed ? 'cabin-failed' : 'cabin-ok');
+      parts.result.innerHTML = failed
+        ? '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/></svg>'
+        : '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>';
+      const past = { Updating: 'updated', Installing: 'installed', Removing: 'removed' }[info.verb] || 'done';
+      parts.title.textContent = failed ? 'That didn\'t work.' : info.name + ' is ' + past + '.';
+      parts.status.textContent = failed ? 'Show Details has Unraid\'s output with the reason.' : (/Image is up to date|already up.to.date|is up-to-date/i.test(text) ? 'It was already up to date.' : 'All done.');
+      sheet.classList.toggle('cabin-task-failed', failed);
+      if (failed && !detailsOpen) parts.toggle.click();
+      return;
+    }
+    parts.track.hidden = false;
+    parts.result.hidden = true;
+
+    if (info.container) {
+      // Layer lines: "IMAGE ID [id]: Pulling fs layer. Downloading 45% of 300 MB. ..."
+      const layers = {};
+      text.split('\n').forEach(function (line) {
+        const match = /IMAGE ID \[([0-9a-f]+)\]:(.*)/i.exec(line);
+        if (match) layers[match[1]] = (layers[match[1]] || '') + ' ' + match[2];
+      });
+      const ids = Object.keys(layers);
+      let total = 0;
+      let current = 0;
+      let downloaded = 0;
+      let complete = 0;
+      ids.forEach(function (id) {
+        const status = layers[id];
+        const all = status.match(/(\d+)%\s*of\s*([\d.]+\s*[KMGT]?B)/gi) || [];
+        const last = all.length ? /(\d+)%\s*of\s*([\d.]+\s*[KMGT]?B)/i.exec(all[all.length - 1]) : null;
+        const layerTotal = last ? bytes(last[2]) : 0;
+        const isDone = /Download complete|Pull complete|Already exists/.test(status);
+        total += layerTotal;
+        current += isDone ? layerTotal : layerTotal * (last ? parseInt(last[1], 10) : 0) / 100;
+        if (isDone) downloaded++;
+        if (/Pull complete|Already exists/.test(status)) complete++;
+      });
+      const pulled = /TOTAL DATA PULLED|Image is up to date|Status: Downloaded/i.test(text);
+      if (ids.length && !pulled && downloaded < ids.length) {
+        step(parts, 'download');
+        parts.status.textContent = 'Downloading ' + (total ? size(current) + ' of ' + size(total) : '…') + ' · layer ' + Math.min(ids.length, downloaded + 1) + ' of ' + ids.length;
+        progress(parts, total ? 0.75 * current / total : null);
+      } else if (ids.length && !pulled) {
+        step(parts, 'unpack');
+        parts.status.textContent = 'Unpacking ' + Math.min(ids.length, complete + 1) + ' of ' + ids.length + ' layers…';
+        progress(parts, 0.75 + 0.15 * complete / ids.length);
+      } else if (/Starting container|docker run|Command execution|Recreating|Creating/i.test(text)) {
+        step(parts, 'install');
+        parts.status.textContent = 'Starting the new container…';
+        progress(parts, 0.95);
+      } else if (/Stopping container|Removing container/i.test(text)) {
+        step(parts, 'install');
+        parts.status.textContent = /Removing container/i.test(text) ? 'Removing the old container…' : 'Stopping the container…';
+        progress(parts, 0.9);
+      } else {
+        step(parts, 'download');
+        parts.status.textContent = 'Checking for a newer image…';
+        progress(parts, null);
+      }
+    } else {
+      // Plugins: "plugin: downloading: …", "plugin: running: …", "plugin: x.plg installed".
+      if (/plugin: (running|creating|installing|removing)|Executing hook|\+={5,}/i.test(text)) {
+        step(parts, 'install');
+        const last = text.trim().split('\n').filter(function (line) { return line.trim() && !/^[+=\-\s]+$/.test(line); }).pop() || '';
+        parts.status.textContent = info.verb === 'Removing' ? 'Removing files…' : 'Installing… ' + last.replace(/^plugin:\s*/i, '').slice(0, 90);
+        progress(parts, null);
+      } else {
+        step(parts, 'download');
+        const percent = (text.match(/(\d{1,3})%/g) || []).pop();
+        parts.status.textContent = 'Downloading…' + (percent ? ' ' + percent : '');
+        progress(parts, percent ? 0.6 * parseInt(percent, 10) / 100 : null);
+      }
+    }
+    if (detailsOpen && log) log.scrollTop = log.scrollHeight;
+  }
+
+  function check() {
+    const sheet = document.querySelector('.sweet-alert');
+    const open = sheet && sheet.classList.contains('nchan') && document.getElementById('swaltext') && sheet.offsetParent !== null && getComputedStyle(sheet).display !== 'none';
+    if (!open) {
+      if (layer) {
+        layer.node.remove();
+        layer = null;
+        key = '';
+      }
+      if (sheet) sheet.classList.remove('cabin-task', 'cabin-task-details', 'cabin-task-failed');
+      return;
+    }
+    const heading = sheet.querySelector(':scope > h2');
+    const title = heading ? heading.textContent : '';
+    if (!layer || key !== title || !sheet.contains(layer.node)) {
+      if (layer) layer.node.remove();
+      key = title;
+      layer = build(sheet, title);
+    }
+    update(sheet);
+  }
+
+  setInterval(check, 400);
 })();
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-tiles.js <<'CABIN_PLUGIN_EOF'
@@ -17423,6 +17693,146 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
     & .cabin-recent-forget:hover {
         color: var(--tp-text);
         background: color-mix(in srgb, var(--tp-text) 12%, transparent);
+    }
+}
+
+/* Unraid's task window (container update, plugin install / update / remove) with the installer
+   layer on top (scripts/cabin-tasks.js). Unraid's title becomes the window title, its state strip
+   and output wait behind Show Details, Dismiss and minimize stay its own. */
+:root:is(.Theme--black, .Theme--white) .sweet-alert.nchan.cabin-task {
+    padding: 0 !important;
+    overflow: hidden;
+    border: 1px solid var(--tp-border);
+    border-radius: 14px;
+    background: var(--tp-elevated);
+    box-shadow: 0 22px 60px rgb(0 0 0 / 0.3), 0 2px 8px rgb(0 0 0 / 0.12);
+    text-align: left;
+
+    & > h2 {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 3.8rem;
+        margin: 0;
+        padding: 0 4.4rem;
+        overflow: hidden;
+        border-bottom: 1px solid var(--tp-border);
+        color: var(--tp-muted);
+        background: color-mix(in srgb, var(--tp-subtle) 60%, var(--tp-elevated));
+        font: 600 1.3rem var(--tp-font-heading);
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    & > h2::before {
+        content: "";
+        position: absolute;
+        left: 1.4rem;
+        top: 1.3rem;
+        width: 1.2rem;
+        height: 1.2rem;
+        border-radius: 50%;
+        background: color-mix(in srgb, var(--tp-text) 18%, transparent);
+        box-shadow: 2rem 0 0 color-mix(in srgb, var(--tp-text) 18%, transparent), 4rem 0 0 color-mix(in srgb, var(--tp-text) 18%, transparent);
+    }
+
+    & .nchan-close {
+        top: 0.6rem !important;
+        right: 0.8rem !important;
+    }
+
+    & #pluginProgressTitle,
+    & hr,
+    & #swaltext {
+        display: none !important;
+    }
+
+    & > p:has(#swaltext) {
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    &.cabin-task-details #swaltext {
+        display: block !important;
+        max-height: 30rem;
+        margin: 0 2rem 1.4rem !important;
+        border-radius: 10px;
+    }
+
+    & .cabin-task-layer {
+        display: grid;
+        grid-template-columns: 15rem 1fr;
+        min-height: 24rem;
+    }
+
+    & .cabin-task-main {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        padding: 2rem 2.4rem 1.4rem;
+    }
+
+    & .cabin-inst-steps {
+        padding: 2rem 1.4rem;
+    }
+
+    & .cabin-inst-title {
+        font-size: 1.8rem;
+    }
+
+    & .cabin-inst-stage {
+        padding: 2rem 0 1.4rem;
+    }
+
+    & .cabin-inst-result:not([hidden]) {
+        display: block;
+    }
+
+    & .cabin-inst-result svg {
+        width: 4.4rem;
+        height: 4.4rem;
+    }
+
+    & .sa-button-container {
+        margin: 0 !important;
+        padding: 1rem 1.6rem !important;
+        border-top: 1px solid var(--tp-border);
+        background: color-mix(in srgb, var(--tp-subtle) 40%, var(--tp-elevated));
+    }
+
+    & button.confirm {
+        border-color: #0a84ff !important;
+        color: #fff !important;
+        background: #0a84ff !important;
+        background-image: none !important;
+    }
+
+    &.cabin-task-failed .cabin-inst-steps li.cabin-now::before {
+        border-color: var(--tp-danger);
+        background: var(--tp-danger);
+    }
+
+    @media (max-width: 720px) {
+        & .cabin-task-layer {
+            grid-template-columns: 1fr;
+        }
+
+        & .cabin-inst-steps {
+            display: flex;
+            justify-content: space-between;
+            gap: 0.8rem;
+            padding: 1rem 1.4rem;
+            border-right: 0;
+            border-bottom: 1px solid var(--tp-border);
+        }
+
+        & .cabin-inst-steps li {
+            gap: 0.6rem;
+            margin: 0;
+            font-size: 1.25rem;
+            white-space: nowrap;
+        }
     }
 }
 CABIN_PLUGIN_EOF
@@ -30482,7 +30892,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.07.1730 is installed."
+echo "Cabin 2026.12.07.1800 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
