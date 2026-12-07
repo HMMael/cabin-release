@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.06.0320"
+        version="2026.12.07.0300"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.06.0320
+###2026.12.07.0300
+- Speed: Unraid keeps its login session locked while it writes a page, and the browser's other requests (stylesheets, scripts, icons, the top bar's figures, other tabs) wait on that lock. Cabin now lets it go as soon as the page has what it needs from it, so pages load their files in parallel, the top bar keeps working and other tabs no longer freeze while a slow page (such as a container install) is still running. The page fade is shorter and lighter. Installing, editing or updating a container from its form now shows a Mac-style installer window: the container's icon and name, the steps (Download, Unpack, Install, Summary), one progress bar with a plain status line and the time so far, Unraid's output behind Show Details, and Done / View Container Log in the window when it finishes. Unraid's log is also added line by line instead of being rebuilt for every line, which kept a big image's page busy.
 - Docker icon view: Your Order: choose it in the ⋯ menu (or right-click an empty spot) and drag icons where you want them; the order is Unraid's own, so it is also the start order. Sort by Name goes back to A to Z. Motion: icons lift with a little spring under the pointer, a container that is starting or stopping breathes, folders zoom open from their icon and wiggle when you drag something onto them (not with Animations set to None). Animated icons: Change Icon… now has hernandito's animated Unraid icon collection (six colours, searchable), and an SVG address (such as one from that GitHub repository) is kept as a link, so it stays animated. Animated GIFs work too.
 - Container icons: right-click a container in the Docker icon view → Change Icon… to give it any icon (an icon from another container, a symbol, an image from your computer or a web address); Use Original Icon puts Unraid's back. Containers without an icon (compose stacks, your own images) now get one automatically from the dashboard-icons set, matched by name and image (immich_server → Immich, a Valkey image → Valkey). The icons show in the icon view, Unraid's list and the Dashboard.
 - Docker page in a Finder style (new default): every container is an app icon, like the Applications folder, and your folders sit among them. Double-click a folder to open it (back / forward and a path at the top), drag icons onto a folder to file them or onto "Docker" in the path to take them out, right-click a container for its actions (WebUI, start, stop, restart, logs, edit, move to a folder) or a folder for Start / Stop / Restart All, Rename, Change Icon and Remove. Double-click a container opens its WebUI (starts it when stopped). New Folder (with the selected containers), search, an icon size slider and a running count. Icons / List switches back to the list; Settings → Cabin → Docker page sets how it opens. The folders are Cabin's groups, so they also show on the Dashboard. While FolderView3 draws the Docker tab, switch the view above the list to Cabin to use them.
@@ -93,10 +94,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.06.0320" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.07.0300" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.06.0320" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.07.0300" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -106,6 +107,14 @@ Title="Cabin"
 <?php
 // Unraid evaluates every "Buttons" page inside <head> on each page, after its own stylesheets,
 // so this is where the theme's files are attached. Link="nav-user" keeps it from adding a button.
+
+// Speed: Unraid's page template opens the PHP session and keeps it (and its lock) until the
+// whole page is written, and every other request of the browser (stylesheets, scripts, icons,
+// the top bar's figures, other tabs) waits on that lock in nginx's login check. A slow page
+// (installing a container streams for minutes) then holds up everything else. The template has
+// written what it keeps in the session (language, build date) by now, so the lock is let go here.
+if (session_status() === PHP_SESSION_ACTIVE && ($cabin_session_release ?? true)) @session_write_close();
+
 $cabin = parse_plugin_cfg('Cabin');
 $cabinCustomDir = '/boot/config/plugins/Cabin';
 $cabinClasses = [];
@@ -153,6 +162,9 @@ if (isset($themeHelper) && method_exists($themeHelper, 'isTopNavTheme') && !$the
 <link type="text/css" rel="stylesheet" href="<?php autov('/plugins/Cabin/styles/cabin-icons.css') ?>">
 <link type="text/css" rel="stylesheet" href="<?php autov('/plugins/Cabin/styles/cabin-layout.css') ?>">
 <script defer src="<?php autov('/plugins/Cabin/scripts/cabin.js') ?>"></script>
+<?php if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && preg_match('#/(AddContainer|UpdateContainer)/?$#i', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH))): ?>
+<script src="<?php autov('/plugins/Cabin/scripts/cabin-install.js') ?>"></script>
+<?php endif; ?>
 <?php if (($cabin['apps_style'] ?? 'mac') === 'mac' && preg_match('#^/Apps/?$#i', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH))): ?>
 <script defer src="<?php autov('/plugins/Cabin/scripts/cabin-apps.js') ?>"></script>
 <?php endif; ?>
@@ -461,7 +473,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(in_array($cabin['docker_view'] ?? 'icons', ['icons', 'full', 'compact'], true) ? ($cabin['docker_view'] ?? 'icons') : 'icons') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.06.0320', -4) === '-dev'): ?>
+<?php if (substr('2026.12.07.0300', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -483,7 +495,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.06.0320: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.07.0300: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -1460,6 +1472,11 @@ foreach (($disks ?? []) as $cabinDisk) {
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/changelog.json <<'CABIN_PLUGIN_EOF'
 [
+ {
+  "version": "2026.12.07.0300",
+  "date": "2026-12-06T22:04:57-05:00",
+  "notes": "- Speed: Unraid keeps its login session locked while it writes a page, and the browser's other requests (stylesheets, scripts, icons, the top bar's figures, other tabs) wait on that lock. Cabin now lets it go as soon as the page has what it needs from it, so pages load their files in parallel, the top bar keeps working and other tabs no longer freeze while a slow page (such as a container install) is still running. The page fade is shorter and lighter. Installing, editing or updating a container from its form now shows a Mac-style installer window: the container's icon and name, the steps (Download, Unpack, Install, Summary), one progress bar with a plain status line and the time so far, Unraid's output behind Show Details, and Done / View Container Log in the window when it finishes. Unraid's log is also added line by line instead of being rebuilt for every line, which kept a big image's page busy."
+ },
  {
   "version": "2026.12.06.0320",
   "date": "2026-12-05T22:08:07-05:00",
@@ -6604,6 +6621,315 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
+})();
+CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-install.js <<'CABIN_PLUGIN_EOF'
+/*
+ * Cabin: installing or changing a container, as a Mac installer window.
+ *
+ * When a container is added, edited or updated from its form, Unraid streams the work into the
+ * page as it happens (pulling the image layer by layer, stopping and removing the old
+ * container, docker run) with a script call per line. This file is loaded in the page's head,
+ * before that output, and draws a window above it: the container's icon and name, the steps on
+ * the left (Download, Unpack, Install, Summary, like the Mac installer's), one progress bar with
+ * a plain status line, and the raw output behind "Show Details". Unraid's Done and View
+ * Container Log buttons move into the window when they arrive.
+ *
+ * It also makes Unraid's addLog cheaper: Unraid adds each line with innerHTML += (the whole log
+ * parsed again for every line) and scrolls the page every time, which slows the page down on a
+ * big image; here each line is added on its own and only the details box scrolls.
+ */
+(function () {
+  'use strict';
+
+  const root = document.documentElement;
+  const CDN = 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/';
+  const STEPS = [['download', 'Download'], ['unpack', 'Unpack'], ['install', 'Install'], ['summary', 'Summary']];
+
+  let out = null;     // the element Unraid writes its output into
+  let card = null;
+  let parts = {};
+  let finished = false;
+  let detailsOpen = false;
+  let iconSet = '';
+  let started = Date.now();
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function bytes(text) {
+    const match = /([\d.]+)\s*(B|KB|MB|GB|TB)\b/i.exec(text || '');
+    if (!match) return 0;
+    const unit = { B: 1, KB: 1e3, MB: 1e6, GB: 1e9, TB: 1e12 }[match[2].toUpperCase()];
+    return parseFloat(match[1]) * unit;
+  }
+
+  function size(value) {
+    if (value >= 1e9) return (value / 1e9).toFixed(1) + ' GB';
+    if (value >= 1e6) return Math.round(value / 1e6) + ' MB';
+    if (value >= 1e3) return Math.round(value / 1e3) + ' KB';
+    return Math.round(value) + ' B';
+  }
+
+  function pretty(image) {
+    const base = String(image || '').split('/').pop().replace(/[:@].*$/, '');
+    return base.replace(/[-_]+/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); }) || 'Container';
+  }
+
+  /** Unraid's addLog, line by line instead of rebuilding the whole log each time. */
+  function fastLog() {
+    if (typeof window.addLog !== 'function' || window.addLog.cabin) return;
+    const ansi = window.ansi_up;
+    const fast = function (line) {
+      const lines = document.getElementsByClassName('logLine');
+      if (!lines.length) return;
+      lines[lines.length - 1].insertAdjacentHTML('beforeend', (ansi ? ansi.ansi_to_html(line) : line) + '<br>');
+      if (detailsOpen && parts.details) parts.details.scrollTop = parts.details.scrollHeight;
+    };
+    fast.cabin = true;
+    window.addLog = fast;
+  }
+
+  function build(first) {
+    // Unraid writes each block into a <p class="logLine"> it printed first, so the output's
+    // container is the page's content, not the block's parent.
+    out = first.closest('#displaybox .content, .content, #displaybox') || first.parentElement.parentElement || first.parentElement;
+    out.classList.add('cabin-inst-out');
+    root.classList.add('cabin-installing');
+
+    card = el('div', 'cabin-inst');
+    card.setAttribute('role', 'region');
+    card.setAttribute('aria-label', 'Installer');
+    const bar = el('div', 'cabin-inst-titlebar');
+    const lights = el('span', 'cabin-inst-lights');
+    lights.append(el('i'), el('i'), el('i'));
+    parts.windowTitle = el('span', 'cabin-inst-wtitle', 'Install Container');
+    bar.append(lights, parts.windowTitle);
+
+    const body = el('div', 'cabin-inst-body');
+    const side = el('ol', 'cabin-inst-steps');
+    parts.steps = {};
+    STEPS.forEach(function (step) {
+      const item = el('li', '', step[1]);
+      item.dataset.step = step[0];
+      parts.steps[step[0]] = item;
+      side.append(item);
+    });
+
+    const main = el('div', 'cabin-inst-main');
+    const head = el('div', 'cabin-inst-head');
+    parts.icon = el('span', 'cabin-inst-icon');
+    parts.icon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>';
+    const names = el('div', 'cabin-inst-names');
+    parts.title = el('h2', 'cabin-inst-title', 'Installing…');
+    parts.subtitle = el('p', 'cabin-inst-sub', '');
+    names.append(parts.title, parts.subtitle);
+    head.append(parts.icon, names);
+
+    const stage = el('div', 'cabin-inst-stage');
+    parts.status = el('p', 'cabin-inst-status', 'Preparing…');
+    parts.track = el('div', 'cabin-inst-track cabin-indeterminate');
+    parts.track.setAttribute('role', 'progressbar');
+    parts.track.setAttribute('aria-valuemin', '0');
+    parts.track.setAttribute('aria-valuemax', '100');
+    parts.fill = el('div', 'cabin-inst-fill');
+    parts.track.append(parts.fill);
+    parts.note = el('p', 'cabin-inst-note', '');
+    parts.result = el('div', 'cabin-inst-result');
+    parts.result.hidden = true;
+    stage.append(parts.status, parts.track, parts.note, parts.result);
+
+    parts.toggle = el('button', 'cabin-inst-toggle');
+    parts.toggle.type = 'button';
+    parts.toggle.innerHTML = '<span>Show Details</span>';
+    parts.toggle.setAttribute('aria-expanded', 'false');
+    parts.details = el('div', 'cabin-inst-details');
+    parts.details.hidden = true;
+    parts.toggle.addEventListener('click', function () {
+      detailsOpen = !detailsOpen;
+      parts.details.hidden = !detailsOpen;
+      parts.toggle.setAttribute('aria-expanded', String(detailsOpen));
+      parts.toggle.firstChild.textContent = detailsOpen ? 'Hide Details' : 'Show Details';
+      if (detailsOpen) parts.details.scrollTop = parts.details.scrollHeight;
+    });
+
+    main.append(head, stage, parts.toggle, parts.details);
+    body.append(side, main);
+
+    parts.footer = el('div', 'cabin-inst-footer');
+    parts.hint = el('span', 'cabin-inst-hint', 'Keep this page open until it finishes.');
+    parts.buttons = el('div', 'cabin-inst-buttons');
+    parts.footer.append(parts.hint, parts.buttons);
+
+    card.append(bar, body, parts.footer);
+    out.prepend(card);
+    tick();
+  }
+
+  function setIcon(url) {
+    if (!url || url === iconSet) return;
+    iconSet = url;
+    const image = el('img');
+    image.alt = '';
+    image.onload = function () { parts.icon.textContent = ''; parts.icon.append(image); parts.icon.classList.add('cabin-has-image'); };
+    image.src = url;
+  }
+
+  function step(active, done) {
+    STEPS.forEach(function (one, index) {
+      const item = parts.steps[one[0]];
+      const at = STEPS.findIndex(function (s) { return s[0] === active; });
+      item.classList.toggle('cabin-done', index < at || (done && index <= at));
+      item.classList.toggle('cabin-now', index === at && !done);
+    });
+  }
+
+  function progress(fraction) {
+    if (fraction === null) {
+      parts.track.classList.add('cabin-indeterminate');
+      parts.track.removeAttribute('aria-valuenow');
+      return;
+    }
+    const percent = Math.max(0, Math.min(100, fraction * 100));
+    parts.track.classList.remove('cabin-indeterminate');
+    parts.fill.style.width = percent + '%';
+    parts.track.setAttribute('aria-valuenow', String(Math.round(percent)));
+  }
+
+  /** Reads Unraid's output so far and shows where things stand. */
+  function tick() {
+    if (!card) return;
+    fastLog();
+    const sets = Array.from(out.querySelectorAll('fieldset.CMD'));
+    const text = out.textContent;
+
+    // Name, icon and what is being done.
+    const legend = sets.length ? (sets[0].querySelector('legend') || {}).textContent || '' : '';
+    const image = (/Pulling image:\s*(\S+)/.exec(text) || [])[1] || '';
+    const command = sets.find(function (set) { return /Command execution/.test(set.textContent); });
+    const name = command ? ((/--name=['"]?([^'"\s]+)/.exec(command.textContent) || [])[1] || '') : '';
+    const icon = command ? (/net\.unraid\.docker\.icon=['"]?(https?:\/\/[^'"\s]+)/.exec(command.textContent) || [])[1] : '';
+    const replacing = /Stopping container|Removing container/.test(text);
+    const label = name || pretty(image) || 'Container';
+    parts.windowTitle.textContent = (replacing ? 'Update ' : 'Install ') + label;
+    parts.subtitle.textContent = image || (legend.replace(/^[^:]*:\s*/, '') || '');
+    if (icon) setIcon(icon);
+    else if (image && !iconSet) setIcon(CDN + image.split('/').pop().replace(/[:@].*$/, '').toLowerCase() + '.png');
+
+    // Layers of the image being pulled.
+    const pull = sets.find(function (set) { return /Pulling image/.test(set.textContent); });
+    let phase = 'install';
+    if (pull) {
+      const layers = Array.from(pull.querySelectorAll('span[id]')).filter(function (span) { return /IMAGE ID \[/.test(span.textContent) && !/^wait/.test(span.id); });
+      let total = 0;
+      let current = 0;
+      let downloaded = 0;
+      let complete = 0;
+      layers.forEach(function (layer) {
+        const status = layer.textContent;
+        const progressText = Array.from(layer.querySelectorAll('[class$="_progress"]')).map(function (p) { return p.textContent; }).join(' ');
+        const of = /(\d+)%\s*of\s*([\d.]+\s*[KMGT]?B)/i.exec(progressText) || /(100)%\s*of\s*([\d.]+\s*[KMGT]?B)/i.exec(status);
+        const layerTotal = of ? bytes(of[2]) : 0;
+        const percent = of ? parseInt(of[1], 10) : 0;
+        const done = /Download complete|Pull complete|Already exists/.test(status);
+        total += layerTotal;
+        current += done ? layerTotal : layerTotal * percent / 100;
+        if (done) downloaded++;
+        if (/Pull complete|Already exists/.test(status)) complete++;
+      });
+      const pulled = /TOTAL DATA PULLED/.test(pull.parentElement ? pull.parentElement.textContent : text) || /TOTAL DATA PULLED/.test(text);
+      if (!pulled && layers.length) {
+        if (downloaded < layers.length) {
+          phase = 'download';
+          parts.title.textContent = (replacing ? 'Updating ' : 'Installing ') + label;
+          parts.status.textContent = 'Downloading ' + (total ? size(current) + ' of ' + size(total) : '…') + ' · layer ' + Math.min(layers.length, downloaded + 1) + ' of ' + layers.length;
+          progress(total ? 0.75 * current / total : null);
+        } else {
+          phase = 'unpack';
+          parts.title.textContent = (replacing ? 'Updating ' : 'Installing ') + label;
+          parts.status.textContent = 'Unpacking ' + Math.min(layers.length, complete + 1) + ' of ' + layers.length + ' layers… A big layer can take a minute or two.';
+          progress(0.75 + 0.15 * complete / layers.length);
+        }
+      } else if (!pulled) {
+        phase = 'download';
+        parts.title.textContent = (replacing ? 'Updating ' : 'Installing ') + label;
+        parts.status.textContent = 'Contacting the registry…';
+        progress(null);
+      }
+    }
+    if (phase === 'install') {
+      parts.title.textContent = (replacing ? 'Updating ' : 'Installing ') + label;
+      parts.status.textContent = /Stopping container/.test(text) && !command ? 'Stopping the old container…'
+        : /Removing container/.test(text) && !command ? 'Removing the old container…'
+        : command ? 'Creating and starting the container…' : 'Preparing…';
+      progress(command ? 0.95 : pull ? 0.9 : null);
+    }
+
+    // Finished: Unraid's buttons have arrived.
+    const buttons = Array.from(out.querySelectorAll('button[onclick*="done()"], button[onclick*="openTerminal"]')).filter(function (b) { return !card.contains(b); });
+    const failed = (/The command failed/.test(text) || Boolean(out.querySelector('.cabin-inst-details .error, :scope > .error'))) && !/The command finished successfully/.test(text);
+    if (buttons.length) {
+      finished = true;
+      buttons.forEach(function (button) {
+        const holder = button.parentElement;
+        parts.buttons.append(button);
+        if (holder && holder !== out && !holder.children.length) holder.remove();
+      });
+      const primary = parts.buttons.querySelector('button[onclick*="done()"]');
+      if (primary) primary.classList.add('cabin-inst-primary');
+      phase = 'summary';
+    }
+
+    const seconds = Math.round((Date.now() - started) / 1000);
+    parts.note.textContent = finished ? '' : (seconds < 60 ? seconds + ' s' : Math.floor(seconds / 60) + ' min ' + (seconds % 60) + ' s') + ' so far';
+
+    if (finished) {
+      step('summary', true);
+      progress(1);
+      parts.track.hidden = true;
+      parts.hint.textContent = '';
+      parts.title.textContent = failed ? 'The installation failed.' : 'The installation was completed successfully.';
+      parts.status.textContent = failed ? 'Show Details has Unraid\'s output with the reason.' : label + ' is ' + (/docker run/.test(command ? command.textContent : '') ? 'installed and running.' : 'installed.');
+      parts.result.hidden = false;
+      parts.result.className = 'cabin-inst-result ' + (failed ? 'cabin-failed' : 'cabin-ok');
+      parts.result.innerHTML = failed
+        ? '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/></svg>'
+        : '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>';
+      card.classList.add(failed ? 'cabin-inst-failed' : 'cabin-inst-ok');
+      root.classList.remove('cabin-installing');
+      if (failed && !detailsOpen) parts.toggle.click();
+    } else {
+      step(phase, false);
+    }
+
+    // The raw output follows into the details box (everything Unraid wrote except the window).
+    Array.from(out.children).forEach(function (child) {
+      if (child !== card && !child.matches('script, link, style')) parts.details.append(child);
+    });
+    if (detailsOpen) parts.details.scrollTop = parts.details.scrollHeight;
+    if (!finished) setTimeout(tick, 400);
+  }
+
+  // Waits for the first block of output, then builds the window above it.
+  const watcher = new MutationObserver(function () {
+    const first = document.querySelector('#displaybox fieldset.CMD, .content fieldset.CMD');
+    if (first) {
+      watcher.disconnect();
+      build(first);
+    }
+  });
+  watcher.observe(root, { childList: true, subtree: true });
+  document.addEventListener('DOMContentLoaded', function () {
+    if (!card) {
+      watcher.disconnect();
+      const first = document.querySelector('fieldset.CMD');
+      if (first) build(first);
+    }
+  });
 })();
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-log.js <<'CABIN_PLUGIN_EOF'
@@ -14615,23 +14941,19 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
    Page fade: each page's content fades and rises in as it loads (not with Animations set
    to None, or the system's Reduce Motion).
    ========================================================================== */
+/* Short and opacity only: a moving page (transform) also made #displaybox the frame for
+   everything fixed inside it while it ran, and a long fade made each page feel slower. */
 :root:is(.Theme--black, .Theme--white):not(.cabin-motion-none) #displaybox {
-    animation: cabin-page-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation: cabin-page-in 0.16s ease-out;
 }
 
 :root.cabin-motion-playful:is(.Theme--black, .Theme--white) #displaybox {
-    animation-duration: 0.45s;
+    animation-duration: 0.28s;
 }
 
 @keyframes cabin-page-in {
     from {
         opacity: 0;
-        transform: translateY(8px);
-    }
-
-    to {
-        opacity: 1;
-        transform: none;
     }
 }
 
@@ -16391,6 +16713,366 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
     from {
         opacity: 0;
         transform: scale(0.97);
+    }
+}
+
+/* ==========================================================================
+   Installing a container (scripts/cabin-install.js): a Mac installer window over Unraid's
+   streamed output, which sits behind "Show Details".
+   ========================================================================== */
+:root:is(.Theme--black, .Theme--white) {
+    /* Unraid's blocker (an invisible layer over the page while it works) stays, under the window. */
+    &.cabin-installing .docker-install-blocker {
+        z-index: 900;
+        cursor: progress;
+    }
+
+    & .cabin-inst {
+        position: relative;
+        z-index: 1000;
+        max-width: 78rem;
+        margin: 1.6rem auto 2.4rem;
+        overflow: hidden;
+        border: 1px solid var(--tp-border);
+        border-radius: 14px;
+        background: var(--tp-elevated);
+        box-shadow: 0 22px 60px rgb(0 0 0 / 0.28), 0 2px 8px rgb(0 0 0 / 0.12);
+        text-align: left;
+    }
+
+    & .cabin-inst-titlebar {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 3.8rem;
+        border-bottom: 1px solid var(--tp-border);
+        background: color-mix(in srgb, var(--tp-subtle) 60%, var(--tp-elevated));
+    }
+
+    & .cabin-inst-lights {
+        position: absolute;
+        left: 1.4rem;
+        display: flex;
+        gap: 0.8rem;
+    }
+
+    & .cabin-inst-lights i {
+        width: 1.2rem;
+        height: 1.2rem;
+        border-radius: 50%;
+        background: color-mix(in srgb, var(--tp-text) 18%, transparent);
+    }
+
+    & .cabin-inst-wtitle {
+        color: var(--tp-muted);
+        font: 600 1.3rem var(--tp-font-heading);
+    }
+
+    & .cabin-inst-body {
+        display: grid;
+        grid-template-columns: 19rem 1fr;
+        min-height: 30rem;
+    }
+
+    /* The steps, as on the left of the Mac installer. */
+    & .cabin-inst-steps {
+        margin: 0;
+        padding: 2.4rem 1.6rem;
+        border-right: 1px solid var(--tp-border);
+        background: color-mix(in srgb, var(--tp-subtle) 40%, var(--tp-elevated));
+        list-style: none;
+    }
+
+    & .cabin-inst-steps li {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        margin: 0 0 1.4rem;
+        color: var(--tp-muted);
+        font-size: 1.4rem;
+    }
+
+    & .cabin-inst-steps li::before {
+        content: "";
+        flex: none;
+        width: 1rem;
+        height: 1rem;
+        border: 1.5px solid color-mix(in srgb, var(--tp-text) 30%, transparent);
+        border-radius: 50%;
+    }
+
+    & .cabin-inst-steps li.cabin-done::before {
+        border-color: transparent;
+        background: color-mix(in srgb, var(--tp-text) 35%, transparent);
+    }
+
+    & .cabin-inst-steps li.cabin-now {
+        color: var(--tp-text);
+        font-weight: 700;
+    }
+
+    & .cabin-inst-steps li.cabin-now::before {
+        border-color: #0a84ff;
+        background: #0a84ff;
+        box-shadow: 0 0 0 3px color-mix(in srgb, #0a84ff 25%, transparent);
+    }
+
+    & .cabin-inst-main {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        padding: 2.4rem 2.8rem 1.6rem;
+    }
+
+    & .cabin-inst-head {
+        display: flex;
+        align-items: center;
+        gap: 1.6rem;
+    }
+
+    & .cabin-inst-icon {
+        display: grid;
+        flex: none;
+        place-items: center;
+        width: 6.4rem;
+        height: 6.4rem;
+        border-radius: 22%;
+        color: var(--tp-muted);
+        background: var(--tp-subtle);
+    }
+
+    & .cabin-inst-icon.cabin-has-image {
+        background: transparent;
+    }
+
+    & .cabin-inst-icon svg {
+        width: 3.2rem;
+        height: 3.2rem;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linejoin: round;
+    }
+
+    & .cabin-inst-icon img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.2));
+    }
+
+    & .cabin-inst-title {
+        margin: 0;
+        color: var(--tp-text);
+        font: 700 2rem/1.25 var(--tp-font-heading);
+        letter-spacing: -0.01em;
+        text-transform: none;
+    }
+
+    & .cabin-inst-sub {
+        margin: 0.3rem 0 0;
+        color: var(--tp-muted);
+        font-size: 1.3rem;
+        word-break: break-all;
+    }
+
+    & .cabin-inst-stage {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        justify-content: center;
+        gap: 1rem;
+        padding: 2.8rem 0 2rem;
+    }
+
+    & .cabin-inst-status {
+        margin: 0;
+        color: var(--tp-text);
+        font-size: 1.45rem;
+    }
+
+    & .cabin-inst-note {
+        margin: 0;
+        color: var(--tp-muted);
+        font-size: 1.2rem;
+        font-variant-numeric: tabular-nums;
+    }
+
+    & .cabin-inst-track {
+        position: relative;
+        height: 0.7rem;
+        overflow: hidden;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--tp-text) 12%, transparent);
+    }
+
+    & .cabin-inst-fill {
+        width: 0;
+        height: 100%;
+        border-radius: inherit;
+        background: #0a84ff;
+        transition: width 0.4s ease;
+    }
+
+    /* Waiting without a measure: a band slides along, like macOS's indeterminate bar. */
+    & .cabin-inst-track.cabin-indeterminate .cabin-inst-fill {
+        width: 30% !important;
+        animation: cabin-inst-slide 1.3s ease-in-out infinite;
+    }
+
+    & .cabin-inst-result svg {
+        width: 5.6rem;
+        height: 5.6rem;
+        fill: none;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    & .cabin-inst-result.cabin-ok svg {
+        stroke: #30c15a;
+    }
+
+    & .cabin-inst-result.cabin-failed svg {
+        stroke: var(--tp-danger);
+    }
+
+    & .cabin-inst-ok .cabin-inst-result,
+    & .cabin-inst-failed .cabin-inst-result {
+        order: -1;
+    }
+
+    & .cabin-inst-toggle {
+        align-self: flex-start;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.6rem;
+        min-width: 0;
+        height: auto;
+        margin: 0;
+        padding: 0.4rem 0;
+        border: 0;
+        color: var(--tp-muted);
+        background: transparent;
+        box-shadow: none;
+        font: 500 1.3rem var(--tp-font-body);
+        text-transform: none;
+        cursor: pointer;
+    }
+
+    & .cabin-inst-toggle::before {
+        content: "";
+        width: 0;
+        height: 0;
+        border-top: 0.45rem solid transparent;
+        border-bottom: 0.45rem solid transparent;
+        border-left: 0.6rem solid currentColor;
+        transition: transform 0.15s;
+    }
+
+    & .cabin-inst-toggle[aria-expanded="true"]::before {
+        transform: rotate(90deg);
+    }
+
+    & .cabin-inst-toggle:hover {
+        color: var(--tp-text);
+        background: transparent;
+    }
+
+    & .cabin-inst-details {
+        max-height: 32rem;
+        margin-top: 0.8rem;
+        padding: 1rem 1.2rem;
+        overflow: auto;
+        border: 1px solid var(--tp-border);
+        border-radius: 10px;
+        color: var(--tp-text);
+        background: color-mix(in srgb, var(--tp-text) 4%, var(--tp-bg));
+        font: 1.15rem/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    & .cabin-inst-details fieldset.CMD {
+        margin: 0 0 1rem !important;
+        padding: 0 !important;
+        border: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+
+    & .cabin-inst-details legend {
+        margin-bottom: 0.4rem;
+        padding: 0;
+        color: var(--tp-muted);
+        font: 700 1.1rem var(--tp-font-body);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+    }
+
+    & .cabin-inst-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1.2rem;
+        min-height: 5.6rem;
+        padding: 1rem 1.6rem;
+        border-top: 1px solid var(--tp-border);
+        background: color-mix(in srgb, var(--tp-subtle) 40%, var(--tp-elevated));
+    }
+
+    & .cabin-inst-hint {
+        color: var(--tp-muted);
+        font-size: 1.25rem;
+    }
+
+    & .cabin-inst-buttons {
+        display: flex;
+        gap: 0.8rem;
+        margin-left: auto;
+    }
+
+    & .cabin-inst-buttons button {
+        margin: 0;
+    }
+
+    & .cabin-inst-buttons button.cabin-inst-primary {
+        color: #fff;
+        background: #0a84ff;
+        border-color: #0a84ff;
+    }
+
+    @media (max-width: 720px) {
+        & .cabin-inst-body {
+            grid-template-columns: 1fr;
+        }
+
+        & .cabin-inst-steps {
+            display: flex;
+            gap: 1.4rem;
+            overflow-x: auto;
+            padding: 1.2rem 1.6rem;
+            border-right: 0;
+            border-bottom: 1px solid var(--tp-border);
+        }
+
+        & .cabin-inst-steps li {
+            margin: 0;
+            white-space: nowrap;
+        }
+
+        & .cabin-inst-main {
+            padding: 1.8rem 1.6rem 1.2rem;
+        }
+    }
+}
+
+@keyframes cabin-inst-slide {
+    from {
+        transform: translateX(-110%);
+    }
+
+    to {
+        transform: translateX(340%);
     }
 }
 CABIN_PLUGIN_EOF
@@ -29446,7 +30128,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.06.0320 is installed."
+echo "Cabin 2026.12.07.0300 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
