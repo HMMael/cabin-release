@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.07.0320"
+        version="2026.12.07.1700"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.07.0320
+###2026.12.07.1700
+- Speed, measured on your server: the pages themselves are quick in the browser (no stalls, 60 frames a second); the wait is Unraid building each page, about half a second. Cabin now starts loading a page from the menu or a Settings / Tools tile while the pointer rests on it (Chrome, Edge and Arc), so most of that wait is gone by the click; Settings → Cabin → Load pages ahead turns it off. The top bar's CPU figure is now measured since the last refresh, so it answers at once instead of taking a quarter of a second each time.
 - Fixed: the light / dark button in the top bar showed two orange arcs at its sides (Unraid's button edges). The installer window shows the image name without "IMAGE" stuck to it, ticks off finished steps and ends on Summary. Apps: recent searches drop down under the search box when it is empty, like a browser's address bar; click one or use the arrow keys and Enter, × forgets one, Clear forgets all.
 - Speed: Unraid keeps its login session locked while it writes a page, and the browser's other requests (stylesheets, scripts, icons, the top bar's figures, other tabs) wait on that lock. Cabin now lets it go as soon as the page has what it needs from it, so pages load their files in parallel, the top bar keeps working and other tabs no longer freeze while a slow page (such as a container install) is still running. The page fade is shorter and lighter. Installing, editing or updating a container from its form now shows a Mac-style installer window: the container's icon and name, the steps (Download, Unpack, Install, Summary), one progress bar with a plain status line and the time so far, Unraid's output behind Show Details, and Done / View Container Log in the window when it finishes. Unraid's log is also added line by line instead of being rebuilt for every line, which kept a big image's page busy.
 - Docker icon view: Your Order: choose it in the ⋯ menu (or right-click an empty spot) and drag icons where you want them; the order is Unraid's own, so it is also the start order. Sort by Name goes back to A to Z. Motion: icons lift with a little spring under the pointer, a container that is starting or stopping breathes, folders zoom open from their icon and wiggle when you drag something onto them (not with Animations set to None). Animated icons: Change Icon… now has hernandito's animated Unraid icon collection (six colours, searchable), and an SVG address (such as one from that GitHub repository) is kept as a link, so it stays animated. Animated GIFs work too.
@@ -95,10 +96,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.07.0320" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.07.1700" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.07.0320" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.07.1700" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -163,6 +164,12 @@ if (isset($themeHelper) && method_exists($themeHelper, 'isTopNavTheme') && !$the
 <link type="text/css" rel="stylesheet" href="<?php autov('/plugins/Cabin/styles/cabin-icons.css') ?>">
 <link type="text/css" rel="stylesheet" href="<?php autov('/plugins/Cabin/styles/cabin-layout.css') ?>">
 <script defer src="<?php autov('/plugins/Cabin/scripts/cabin.js') ?>"></script>
+<?php if (($cabin['prefetch'] ?? 'yes') === 'yes'): ?>
+<!-- Speed: Unraid takes about half a second to build a page. Chrome, Edge and Arc start loading a
+     page in the menu (or a Settings / Tools tile) while the pointer rests on it, so most of that
+     wait is over by the click. Only fetched, not run; never the log-out link or a plugin's own file. -->
+<script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"selector_matches":"#menu a, .tp-tabbar a, .cabin-tabbar a, .Panel a, #displaybox .tile a"},{"not":{"href_matches":"/logout*"}},{"not":{"href_matches":"/plugins/*"}},{"not":{"href_matches":"/webterminal/*"}}]},"eagerness":"moderate"}]}</script>
+<?php endif; ?>
 <?php if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && preg_match('#/(AddContainer|UpdateContainer)/?$#i', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH))): ?>
 <script src="<?php autov('/plugins/Cabin/scripts/cabin-install.js') ?>"></script>
 <?php endif; ?>
@@ -474,7 +481,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(in_array($cabin['docker_view'] ?? 'icons', ['icons', 'full', 'compact'], true) ? ($cabin['docker_view'] ?? 'icons') : 'icons') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.07.0320', -4) === '-dev'): ?>
+<?php if (substr('2026.12.07.1700', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -496,7 +503,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.07.0320: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.07.1700: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -738,6 +745,17 @@ _(Animations)_:
 
 > **Subtle** fades and highlights; **Playful** adds a little lift to cards and buttons. Devices set
 > to reduce motion always get none.
+
+_(Load pages ahead)_:
+: <select name="prefetch">
+  <?=mk_option($cabin['prefetch'] ?? 'yes', "yes", _("Yes"))?>
+  <?=mk_option($cabin['prefetch'] ?? 'yes', "no", _("No"))?>
+  </select>
+
+> Unraid takes about half a second to build a page. With this on, Chrome, Edge and Arc start
+> loading a page in the menu (or a Settings or Tools tile) while the pointer rests on it, so it
+> opens almost at once when you click. Pages are only fetched, never run, and the log-out link is
+> left alone. Safari and Firefox ignore it.
 
 <script>
 /** Shows each "cabin-row" only while its select has the value it belongs to. */
@@ -1474,6 +1492,11 @@ CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/changelog.json <<'CABIN_PLUGIN_EOF'
 [
  {
+  "version": "2026.12.07.1700",
+  "date": "2026-12-07T11:50:48-05:00",
+  "notes": "- Speed, measured on your server: the pages themselves are quick in the browser (no stalls, 60 frames a second); the wait is Unraid building each page, about half a second. Cabin now starts loading a page from the menu or a Settings / Tools tile while the pointer rests on it (Chrome, Edge and Arc), so most of that wait is gone by the click; Settings → Cabin → Load pages ahead turns it off. The top bar's CPU figure is now measured since the last refresh, so it answers at once instead of taking a quarter of a second each time."
+ },
+ {
   "version": "2026.12.07.0320",
   "date": "2026-12-06T22:16:36-05:00",
   "notes": "- Fixed: the light / dark button in the top bar showed two orange arcs at its sides (Unraid's button edges). The installer window shows the image name without \"IMAGE\" stuck to it, ticks off finished steps and ends on Summary. Apps: recent searches drop down under the search box when it is empty, like a browser's address bar; click one or use the arrow keys and Enter, × forgets one, Clear forgets all."
@@ -1651,6 +1674,7 @@ log_highlight="yes"
 nimbus_token=""
 shares_view="finder"
 apps_style="mac"
+prefetch="yes"
 CABIN_PLUGIN_EOF
 base64 -d > /usr/local/emhttp/plugins/Cabin/fonts/instrument-sans-400.woff2 <<'CABIN_PLUGIN_EOF'
 d09GMgABAAAAAEHcABAAAAAAlAAAAEF5AAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGoIQG4GIDByG
@@ -4262,7 +4286,7 @@ cat > /usr/local/emhttp/plugins/Cabin/include/meters.php <<'CABIN_PLUGIN_EOF'
 <?php
 // Cabin: the processor and memory load for the meters in the top bar.
 //   GET  returns {"cpu": 0-100, "ram": 0-100, "ramUsed": bytes, "ramTotal": bytes, "uptime": seconds}
-// The processor load is measured over a quarter of a second (/proc/stat), the memory in use is
+// The processor load is measured since the previous request (/proc/stat), the memory in use is
 // the total less what the kernel says is available (/proc/meminfo), as Unraid's Dashboard does.
 
 /** The processor's busy and total time counters from /proc/stat, or null. */
@@ -4279,9 +4303,24 @@ function cabin_cpu_times(): ?array
 header('Content-Type: application/json');
 header('Cache-Control: no-store');
 
-$first = cabin_cpu_times();
-usleep(250000);
+// The load since the last request (the top bar asks every few seconds), from the sample kept
+// in RAM; a quarter of a second when there is no recent one. Answering at once keeps the request
+// from holding a PHP worker for 250 ms on every refresh.
+$sampleFile = '/tmp/cabin/cpu-sample';
 $second = cabin_cpu_times();
+$first = null;
+$kept = @json_decode((string) @file_get_contents($sampleFile), true);
+if (is_array($kept) && isset($kept['t'], $kept['busy'], $kept['total']) && time() - (int) $kept['t'] <= 30 && $second && $second[1] - (int) $kept['total'] > 0) {
+    $first = [(int) $kept['busy'], (int) $kept['total']];
+} else {
+    $first = $second;
+    usleep(250000);
+    $second = cabin_cpu_times();
+}
+if ($second) {
+    @mkdir('/tmp/cabin', 0700, true);
+    @file_put_contents($sampleFile, json_encode(['t' => time(), 'busy' => $second[0], 'total' => $second[1]]), LOCK_EX);
+}
 $cpu = 0;
 if ($first && $second && $second[1] > $first[1]) {
     $cpu = (int) round(100 * ($second[0] - $first[0]) / ($second[1] - $first[1]));
@@ -30409,7 +30448,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.07.0320 is installed."
+echo "Cabin 2026.12.07.1700 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
