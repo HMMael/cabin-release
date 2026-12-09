@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.09.0428"
+        version="2026.12.09.0433"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.09.0428
+###2026.12.09.0433
+- Fixed: the installer window on Unraid's task window (plugins, and containers from the Apps or Docker page) never showed it had finished on Unraid 7.2. Unraid marks the end by changing the title's "In Progress" to "Finished" or "Error", which Cabin now reads.
 - Fixed: updating or installing a container from the Apps page showed the plugin window ("Updating Update Application", stuck on "Downloading… 100%") and never showed it had finished. It now shows the container's name and icon, its Download / Unpack / Install steps, and the green tick when Docker says it is done (that window gets no finished signal from Unraid, so Cabin reads Docker's last lines).
 - Apps: the ‹ › arrows beside See All only show on shelves that have more apps than fit (Spotlight Apps, Most Popular Plugins, and any shelf on a narrower window). Recently Added, Top Trending Apps and Top New Installs fit on one screen, so they showed two greyed-out arrows that did nothing.
 - Fixed: the plugin installer window kept flipping between finished and installing after an update was done (Unraid rewrites the window's title, which looked like a new task), and the step ticks blinked. It now shows the plugin's own name and icon ("Updating Cabin", not "Updating Update Plugin - Finished"), and its status line keeps Unraid's lines apart.
@@ -105,10 +106,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.09.0428" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.09.0433" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.09.0428" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.09.0433" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -494,7 +495,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(in_array($cabin['docker_view'] ?? 'icons', ['icons', 'full', 'compact'], true) ? ($cabin['docker_view'] ?? 'icons') : 'icons') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.09.0428', -4) === '-dev'): ?>
+<?php if (substr('2026.12.09.0433', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -516,7 +517,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.09.0428: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.09.0433: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -1514,6 +1515,11 @@ foreach (($disks ?? []) as $cabinDisk) {
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/changelog.json <<'CABIN_PLUGIN_EOF'
 [
+ {
+  "version": "2026.12.09.0433",
+  "date": "2026-12-08T23:33:27-05:00",
+  "notes": "- Fixed: the installer window on Unraid's task window (plugins, and containers from the Apps or Docker page) never showed it had finished on Unraid 7.2. Unraid marks the end by changing the title's \"In Progress\" to \"Finished\" or \"Error\", which Cabin now reads."
+ },
  {
   "version": "2026.12.09.0428",
   "date": "2026-12-08T23:28:59-05:00",
@@ -8131,13 +8137,19 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-tasks.js <<'CABIN_PLUGIN_EOF
     }
     // A new task in the same window (Unraid's "update all" runs one after another): the output
     // carries on after an ending, so the window is working again.
-    if (finished && text.length > finishedAt + 40 && state && state.classList.contains('nchan-running')) finished = '';
+    // Unraid marks the state in the title's word ("In Progress", "Finished", "Error"); some
+    // versions use classes on it instead (nchan-running, nchan-done, nchan-error).
+    const word = state ? state.textContent.trim() : '';
+    const running = state && (state.classList.contains('nchan-running') || /in progress|running/i.test(word));
+    const stateDone = state && (state.classList.contains('nchan-done') || /^(finished|done)\b/i.test(word));
+    const stateError = state && (state.classList.contains('nchan-error') || /^(error|failed)\b/i.test(word));
+    if (finished && text.length > finishedAt + 40 && running) finished = '';
     if (finished && !state && text.length > finishedAt + 200 && !endedByText(text, sheet)) finished = '';
     if (!finished) {
-      if (state && state.classList.contains('nchan-error')) finished = 'failed';
-      else if (state && state.classList.contains('nchan-done')) finished = 'done';
+      if (stateError) finished = 'failed';
+      else if (stateDone) finished = 'done';
       else if (!state && /_DONE_/.test(text)) finished = 'done';
-      else if (!state || info.container) finished = endedByText(text, sheet);
+      else if (!state || (info.container && !running)) finished = endedByText(text, sheet);
     }
     if (finished && !finishedAt) finishedAt = text.length;
     if (!finished) finishedAt = 0;
@@ -31357,7 +31369,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.09.0428 is installed."
+echo "Cabin 2026.12.09.0433 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
