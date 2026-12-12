@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.11.0009"
+        version="2026.12.12.0406"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,7 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.11.0009
+###2026.12.12.0406
 - Fixed (again): a disk's page (Main → a disk) had its previous / next device arrows on top of the last tabs. Unraid adds those arrows after Cabin sets up the tabs, so the last fix never moved them. The tab bar now fills the width there: tabs from the left, the two round arrows at the right end of the same bar; on a phone the tabs scroll under the arrows and fade out.
 - Fixed: on a disk's page (Main → a disk) the previous / next device arrows sat on top of the last tabs and Identity wrapped onto a second row; the tabs stay on one row and the arrows are small round buttons at the right end. Dashboard: in a narrow tile (three columns) the server tile's stop / reboot / power buttons covered the server's name; they now fold under the tile's other controls.
 - Fixed: the installer window on Unraid's task window (plugins, and containers from the Apps or Docker page) never showed it had finished on Unraid 7.2. Unraid marks the end by changing the title's "In Progress" to "Finished" or "Error", which Cabin now reads.
@@ -108,10 +108,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.11.0009" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.12.0406" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.11.0009" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.12.0406" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -497,7 +497,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(in_array($cabin['docker_view'] ?? 'icons', ['icons', 'full', 'compact'], true) ? ($cabin['docker_view'] ?? 'icons') : 'icons') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.11.0009', -4) === '-dev'): ?>
+<?php if (substr('2026.12.12.0406', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -519,7 +519,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.11.0009: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.12.0406: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -4159,6 +4159,63 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
 $stored = json_decode((string) @file_get_contents(TFT_GROUPS_FILE), true);
 echo json_encode(['groups' => tft_clean_groups($stored['groups'] ?? [])]);
+CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/include/docker-top.php <<'CABIN_PLUGIN_EOF'
+<?php
+// The busiest containers right now, for the Dashboard's Processor tile:
+//   GET  {"at": time, "cores": n, "containers": [{"name", "cpu", "share", "mem", "memPct"}]}
+// cpu is Docker's figure (100 = one whole core), share the part of the whole processor (cpu / cores),
+// mem bytes in use. `docker stats` takes about two seconds, so answers are kept for a few seconds
+// and only one runs at a time (open tabs and the top bar share it).
+
+header('Content-Type: application/json');
+header('Cache-Control: no-store');
+
+$cache = '/tmp/cabin-docker-top.json';
+$fresh = function () use ($cache) {
+    clearstatcache(true, $cache);
+    return is_file($cache) && time() - filemtime($cache) < 5;
+};
+if ($fresh()) {
+    readfile($cache);
+    exit;
+}
+// One run at a time: whoever waits on the lock gets the answer the first one wrote
+$lock = fopen('/tmp/cabin-docker-top.lock', 'c');
+if ($lock) flock($lock, LOCK_EX);
+if ($fresh()) {
+    readfile($cache);
+    exit;
+}
+
+// "1.456GiB" -> bytes
+function cabin_bytes($text) {
+    if (!preg_match('/([\d.]+)\s*([KMGT]?i?B)/i', $text, $m)) return 0;
+    $units = ['B' => 1, 'KB' => 1e3, 'MB' => 1e6, 'GB' => 1e9, 'TB' => 1e12, 'KIB' => 1024, 'MIB' => 1048576, 'GIB' => 1073741824, 'TIB' => 1099511627776];
+    return (int)round((float)$m[1] * ($units[strtoupper($m[2])] ?? 1));
+}
+
+$cores = max(1, (int)trim((string)shell_exec('nproc 2>/dev/null')));
+$lines = [];
+exec("timeout 10 docker stats --no-stream --format '{{json .}}' 2>/dev/null", $lines);
+$rows = [];
+foreach ($lines as $line) {
+    $j = json_decode($line, true);
+    if (!$j || empty($j['Name'])) continue;
+    $cpu = (float)rtrim($j['CPUPerc'] ?? '0', '%');
+    $used = explode('/', $j['MemUsage'] ?? '')[0];
+    $rows[] = [
+        'name' => $j['Name'],
+        'cpu' => round($cpu, 1),
+        'share' => round($cpu / $cores, 1),
+        'mem' => cabin_bytes($used),
+        'memPct' => round((float)rtrim($j['MemPerc'] ?? '0', '%'), 1),
+    ];
+}
+usort($rows, function ($a, $b) { return $b['cpu'] <=> $a['cpu']; });
+$out = json_encode(['at' => time(), 'cores' => $cores, 'containers' => $rows]);
+file_put_contents($cache, $out);
+echo $out;
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/include/docker-updates.php <<'CABIN_PLUGIN_EOF'
 <?php
@@ -11696,6 +11753,94 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/enhance.js <<'CABIN_PLUGIN_EOF'
   }
 
   /**
+   * Dashboard, Processor tile: the busiest containers right now, under the cores, so a high load
+   * says what's causing it. Sorted by processor (each one's share of the whole processor, the same
+   * scale as the tile's load) or by memory; the five busiest show, the rest behind "Show all".
+   * Asks include/docker-top.php every 10 seconds while the Dashboard is on screen.
+   */
+  function dashboardTopContainers() {
+    const tile = document.querySelector('tbody.tp-cpu-tile');
+    if (!tile || tile.querySelector('.tp-top')) return;
+    const row = element('tr', 'tp-top-row');
+    const cell = element('td');
+    const cols = tile.querySelector('tr > td[colspan]');
+    if (cols) cell.colSpan = cols.colSpan;
+    const box = element('div', 'tp-top');
+    const head = element('div', 'tp-top-head');
+    const title = element('span', 'tp-top-title', 'Busiest containers');
+    const sorts = element('div', 'tp-top-sort');
+    const list = element('div', 'tp-top-list');
+    const more = element('button', 'tp-top-more');
+    more.type = 'button';
+    let by = 'cpu';
+    let all = false;
+    let data = null;
+    [['cpu', 'Processor'], ['mem', 'Memory']].forEach(function (pair) {
+      const b = element('button', 'tp-top-chip' + (pair[0] === by ? ' on' : ''), pair[1]);
+      b.type = 'button';
+      b.addEventListener('click', function () {
+        by = pair[0];
+        sorts.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
+        draw();
+      });
+      sorts.append(b);
+    });
+    more.addEventListener('click', function () { all = !all; draw(); });
+    head.append(title, sorts);
+    box.append(head, list, more);
+    cell.append(box);
+    row.append(cell);
+    const cores = tile.querySelectorAll('tr.tp-core');
+    const after = cores.length ? cores[cores.length - 1] : tile.lastElementChild;
+    if (after && after.nextSibling) tile.insertBefore(row, after.nextSibling); else tile.append(row);
+
+    const size = function (bytes) {
+      if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(bytes >= 10737418240 ? 0 : 1) + ' GB';
+      return Math.round(bytes / 1048576) + ' MB';
+    };
+    const draw = function () {
+      list.textContent = '';
+      if (!data) { list.append(element('div', 'tp-top-empty', 'Checking containers…')); more.hidden = true; return; }
+      const rows = data.containers.slice().sort(function (a, b) { return by === 'cpu' ? b.cpu - a.cpu : b.mem - a.mem; });
+      if (!rows.length) { list.append(element('div', 'tp-top-empty', 'No containers running.')); more.hidden = true; return; }
+      const shown = all ? rows : rows.slice(0, 5);
+      shown.forEach(function (c) {
+        const line = element('div', 'tp-top-line');
+        const pct = by === 'cpu' ? c.share : c.memPct;
+        line.dataset.level = pct >= 75 ? 'critical' : pct >= 40 ? 'warning' : 'ok';
+        const name = element('span', 'tp-top-name', c.name);
+        name.title = c.name;
+        const bar = element('span', 'tp-top-bar');
+        const fill = element('span', 'tp-top-fill');
+        fill.style.width = Math.max(1, Math.min(100, pct)) + '%';
+        bar.append(fill);
+        const value = element('span', 'tp-top-value', by === 'cpu' ? Math.round(c.share) + '%' : size(c.mem));
+        const other = element('span', 'tp-top-other', by === 'cpu' ? size(c.mem) : Math.round(c.share) + '% CPU');
+        line.title = c.name + ': ' + c.cpu + '% of one core (' + c.share + '% of the processor), ' + size(c.mem) + ' memory (' + c.memPct + '%)';
+        line.append(name, bar, value, other);
+        list.append(line);
+      });
+      more.hidden = rows.length <= 5;
+      more.textContent = all ? 'Show fewer' : 'Show all ' + rows.length;
+    };
+    draw();
+
+    let busy = false;
+    const load = function () {
+      if (busy || document.hidden || !row.isConnected) return;
+      busy = true;
+      fetch(PLUGIN_BASE + '/include/docker-top.php', { credentials: 'same-origin', cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) { if (d && Array.isArray(d.containers)) { data = d; draw(); } })
+        .catch(function () {})
+        .then(function () { busy = false; });
+    };
+    load();
+    const timer = setInterval(function () { if (!row.isConnected) clearInterval(timer); else load(); }, 10000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
+  }
+
+  /**
    * Dashboard, Processor tile: the grid's columns get at least the width the widest core tile
    * needs, measured on a hidden copy of the core with the longest label ("14 · 15" and its "P"
    * badge) showing "100%" for every thread. With a fixed minimum the label was cut when the loads
@@ -13983,7 +14128,7 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/enhance.js <<'CABIN_PLUGIN_EOF'
    */
   function start() {
     const info = pageInfo();
-    [function () { topBar(info); }, themeSwitch, function () { serverCard(info); }, function () { pageHeading(info); }, function () { folderViewBeta(info); }, function () { panelFavourites(info); }, function () { panelSearch(info); }, function () { usersPage(info); }, selectLists, lockState, docker, dockerPorts, vmViewSwitch, vmGroups, vmDetails, mainTables, arrayOperations, dashboardSummary, dashboardCharts, dashboardCpu, dashboardCores, dashboardContainers, dashboardUpdates, dockerUpdateWatch, dashboardDockerOrder, dashboardVmGroups, dashboardMemory, dashboardGpu, dashboardVmUsage, dashboardFans, diskLocationBays, sectionRows, externalLinkDialog, caOverlay, caLayout, helpButton, navTitles, usageBar, navProgress, pluginRecheck, function () { toolText(info); }].forEach(function (enhancer) {
+    [function () { topBar(info); }, themeSwitch, function () { serverCard(info); }, function () { pageHeading(info); }, function () { folderViewBeta(info); }, function () { panelFavourites(info); }, function () { panelSearch(info); }, function () { usersPage(info); }, selectLists, lockState, docker, dockerPorts, vmViewSwitch, vmGroups, vmDetails, mainTables, arrayOperations, dashboardSummary, dashboardCharts, dashboardCpu, dashboardCores, dashboardTopContainers, dashboardContainers, dashboardUpdates, dockerUpdateWatch, dashboardDockerOrder, dashboardVmGroups, dashboardMemory, dashboardGpu, dashboardVmUsage, dashboardFans, diskLocationBays, sectionRows, externalLinkDialog, caOverlay, caLayout, helpButton, navTitles, usageBar, navProgress, pluginRecheck, function () { toolText(info); }].forEach(function (enhancer) {
       // One failing enhancer must not stop the others or the page's own scripts.
       try { enhancer(); } catch (error) { console.error('Cabin:', error); }
     });
@@ -23037,6 +23182,135 @@ tbody.tp-cpu-tile > tr.tp-core-pair .usage-disk {
         padding-top: 0 !important;
     }
 }
+
+/* Dashboard, Processor tile: the busiest containers (enhance.js dashboardTopContainers). */
+tbody.tp-cpu-tile > tr.tp-top-row > td {
+    padding: 0.6rem 2rem 1rem !important;
+}
+
+.tp-top {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 1rem 1.2rem;
+    border: 1px solid var(--tp-border);
+    border-radius: 12px;
+    background: var(--tp-subtle);
+}
+
+.tp-top-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.tp-top-title {
+    color: var(--tp-text);
+    font: 600 1.3rem/1.2 var(--tp-font-heading);
+}
+
+.tp-top-sort {
+    display: inline-flex;
+    gap: 0.3rem;
+    padding: 0.2rem;
+    border-radius: 999px;
+    background: var(--tp-border);
+}
+
+.tp-top-chip {
+    margin: 0 !important;
+    padding: 0.3rem 0.9rem !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    color: var(--tp-muted) !important;
+    font: 600 1.1rem/1.2 var(--tp-font-heading) !important;
+    background: transparent !important;
+    cursor: pointer;
+    min-width: 0 !important;
+}
+
+.tp-top-chip.on {
+    color: var(--tp-text) !important;
+    background: var(--tp-elevated, var(--tp-bg)) !important;
+}
+
+.tp-top-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.tp-top-line {
+    display: grid;
+    grid-template-columns: minmax(6rem, 11rem) 1fr 4.5rem 6.5rem;
+    align-items: center;
+    gap: 0.8rem;
+    font: 500 1.2rem/1.3 var(--tp-font-body, inherit);
+    font-variant-numeric: tabular-nums;
+}
+
+.tp-top-name {
+    overflow: hidden;
+    color: var(--tp-text);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tp-top-bar {
+    height: 0.6rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--tp-ring-track, var(--tp-border));
+}
+
+.tp-top-fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--tp-primary);
+    transition: width 0.4s ease;
+}
+
+.tp-top-line[data-level="warning"] .tp-top-fill { background: #f59e0b; }
+.tp-top-line[data-level="critical"] .tp-top-fill { background: #ef4444; }
+
+.tp-top-value {
+    color: var(--tp-text);
+    font-weight: 600;
+    text-align: right;
+}
+
+.tp-top-other {
+    color: var(--tp-muted);
+    text-align: right;
+    white-space: nowrap;
+}
+
+.tp-top-empty {
+    color: var(--tp-muted);
+    font-size: 1.2rem;
+}
+
+.tp-top-more {
+    align-self: flex-start;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    color: var(--tp-primary) !important;
+    font: 600 1.15rem/1.2 var(--tp-font-heading) !important;
+    background: none !important;
+    cursor: pointer;
+    min-width: 0 !important;
+}
+
+.tp-top-more[hidden] { display: none; }
+
+@media (max-width: 600px) {
+    .tp-top-line { grid-template-columns: 1fr 3.5rem 5.5rem; }
+    .tp-top-bar { display: none; }
+}
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/styles/layout-sidebar.css <<'CABIN_PLUGIN_EOF'
 /*
@@ -31457,7 +31731,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.11.0009 is installed."
+echo "Cabin 2026.12.12.0406 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
