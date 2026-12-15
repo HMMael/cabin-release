@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.14.0033"
+        version="2026.12.15.0409"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.14.0033
+###2026.12.15.0409
+- For the Cabin iPhone app: containers' logs. The app's container page gets a Logs button next to Restart and Stop, which shows the container's latest output (Unraid's own API has no container logs, so the app asks Cabin).
 - Docker: the Containers, Running, Stopped and Updates available cards are clickable. Click one to show only those containers (in the icon view, from every folder at once; in the list, the same as its filter tabs); click it again, or Containers, to show everything.
 - Fixed: on processors that report no power reading (Intel N100 and other low-power chips) the Dashboard's Processor tile was left as Unraid draws it, without Cabin's core grid or the new Busiest containers section.
 - Dashboard, Processor tile: **Busiest containers** under the cores, so a high load says what's causing it. The five busiest by processor (their share of the whole processor, the same scale as the load) with their memory, or sorted by Memory; Show all lists every running container. Hover a line for Docker's own figures. Updates every 10 seconds while the Dashboard is open.
@@ -111,10 +112,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.14.0033" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.15.0409" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.14.0033" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.15.0409" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -500,7 +501,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(in_array($cabin['docker_view'] ?? 'icons', ['icons', 'full', 'compact'], true) ? ($cabin['docker_view'] ?? 'icons') : 'icons') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.14.0033', -4) === '-dev'): ?>
+<?php if (substr('2026.12.15.0409', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -522,7 +523,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.14.0033: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.15.0409: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -1520,6 +1521,11 @@ foreach (($disks ?? []) as $cabinDisk) {
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/changelog.json <<'CABIN_PLUGIN_EOF'
 [
+ {
+  "version": "2026.12.15.0409",
+  "date": "2026-12-14T23:09:17-05:00",
+  "notes": "- For the Cabin iPhone app: containers' logs. The app's container page gets a Logs button next to Restart and Stop, which shows the container's latest output (Unraid's own API has no container logs, so the app asks Cabin)."
+ },
  {
   "version": "2026.12.14.0033",
   "date": "2026-12-13T19:33:01-05:00",
@@ -4573,6 +4579,8 @@ cat > /usr/local/emhttp/plugins/Cabin/include/native.php <<'CABIN_PLUGIN_EOF'
 //   POST do=install  id=<n>                installs plugin n of the catalogue (a job)
 //   POST do=template id=<n>                saves container n's template for Unraid's own
 //                                          Add Container form, returns its address
+//   GET  ?do=logs&name=<container>[&tail=] a container's latest output, like Docker's
+//                                          "docker logs" (Unraid's API has no logs)
 header('Content-Type: application/json');
 header('Cache-Control: no-store');
 ini_set('memory_limit', '512M');
@@ -4768,7 +4776,32 @@ function find_app(int $id): array
 
 // ---------------------------------------------------------------------------------------------
 
+/**
+ * The last lines of a container's output (stdout and stderr together, as Unraid's log window
+ * shows them), with terminal colour codes taken out. The name must be one of the containers.
+ */
+function container_logs(string $name, int $tail): void
+{
+    if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/', $name)) fail('No such container.');
+    $names = [];
+    exec('/usr/bin/docker ps -a --format ' . escapeshellarg('{{.Names}}') . ' 2>/dev/null', $names, $rc);
+    if ($rc !== 0) fail('Docker is not running.', 503);
+    if (!in_array($name, $names, true)) fail('No such container.');
+    $tail = max(50, min(5000, $tail));
+    $output = [];
+    exec('/usr/bin/docker logs --tail ' . $tail . ' ' . escapeshellarg($name) . ' 2>&1', $output, $rc);
+    $text = implode("\n", $output);
+    // Colour and cursor codes, and carriage-return progress lines, read as clutter on a phone.
+    $text = preg_replace('/\x1b\[[0-9;?]*[ -\/]*[@-~]/', '', $text);
+    $text = preg_replace('/^.*\r(?!$)/m', '', $text);
+    $text = preg_replace('/\r$/m', '', $text);
+    if (strlen($text) > 2000000) $text = substr($text, -2000000);
+    answer(['ok' => $rc === 0, 'name' => $name, 'lines' => $tail, 'text' => $text]);
+}
+
 switch ($do) {
+    case 'logs':
+        container_logs((string) ($_GET['name'] ?? ''), (int) ($_GET['tail'] ?? 600));
     case 'session':
         $var = (array) @parse_ini_file('/var/local/emhttp/var.ini');
         $cabin = @simplexml_load_file('/var/log/plugins/Cabin.plg');
@@ -31838,7 +31871,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.14.0033 is installed."
+echo "Cabin 2026.12.15.0409 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
