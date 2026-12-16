@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.15.0409"
+        version="2026.12.16.0133"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.15.0409
+###2026.12.16.0133
+- Docker icon view, dark theme: black container icons no longer disappear into the background. A plain black icon (like ollama's) is shown in white, and any other dark icon (like vaultwarden's dark tile) gets a soft light edge. Colourful icons are left as they are.
 - For the Cabin iPhone app: containers' logs. The app's container page gets a Logs button next to Restart and Stop, which shows the container's latest output (Unraid's own API has no container logs, so the app asks Cabin).
 - Docker: the Containers, Running, Stopped and Updates available cards are clickable. Click one to show only those containers (in the icon view, from every folder at once; in the list, the same as its filter tabs); click it again, or Containers, to show everything.
 - Fixed: on processors that report no power reading (Intel N100 and other low-power chips) the Dashboard's Processor tile was left as Unraid draws it, without Cabin's core grid or the new Busiest containers section.
@@ -112,10 +113,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.15.0409" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.16.0133" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.15.0409" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.16.0133" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -501,7 +502,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(in_array($cabin['docker_view'] ?? 'icons', ['icons', 'full', 'compact'], true) ? ($cabin['docker_view'] ?? 'icons') : 'icons') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.15.0409', -4) === '-dev'): ?>
+<?php if (substr('2026.12.16.0133', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -523,7 +524,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.15.0409: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.16.0133: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -1521,6 +1522,11 @@ foreach (($disks ?? []) as $cabinDisk) {
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/changelog.json <<'CABIN_PLUGIN_EOF'
 [
+ {
+  "version": "2026.12.16.0133",
+  "date": "2026-12-15T20:33:36-05:00",
+  "notes": "- Docker icon view, dark theme: black container icons no longer disappear into the background. A plain black icon (like ollama's) is shown in white, and any other dark icon (like vaultwarden's dark tile) gets a soft light edge. Colourful icons are left as they are."
+ },
  {
   "version": "2026.12.15.0409",
   "date": "2026-12-14T23:09:17-05:00",
@@ -6924,6 +6930,58 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
     }
 
     // ---- Drawing ----------------------------------------------------------------------------
+    // ---- Dark icons on the dark theme --------------------------------------------------------
+    // A plain black icon (ollama) disappears on Cabin's dark background, and so does a dark
+    // tile (vaultwarden). Each icon is looked at once, small, on a canvas: a dark, colourless
+    // icon with see-through parts is shown white (as macOS does with plain black icons), any
+    // other dark icon gets a soft light edge. The styles only apply in the dark theme. An icon
+    // from a site that doesn't allow reading its pixels is left as it is.
+    const iconShade = new Map();
+    function shade(image) {
+      if (!image || image.tagName !== 'IMG') return;
+      const src = image.currentSrc || image.src;
+      if (!src) return;
+      const apply = function (kind) { if (kind) image.classList.add('cabin-ic-' + kind); };
+      if (iconShade.has(src)) {
+        const known = iconShade.get(src);
+        if (known && typeof known.then === 'function') known.then(apply); else apply(known);
+        return;
+      }
+      const job = new Promise(function (resolve) {
+        const probe = new Image();
+        if (new URL(src, location.href).origin !== location.origin) probe.crossOrigin = 'anonymous';
+        probe.onload = function () {
+          try {
+            const size = 32;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const pen = canvas.getContext('2d', { willReadFrequently: true });
+            pen.drawImage(probe, 0, 0, size, size);
+            const px = pen.getImageData(0, 0, size, size).data;
+            let solid = 0, clear = 0, light = 0, colour = 0;
+            for (let i = 0; i < px.length; i += 4) {
+              if (px[i + 3] < 100) { clear++; continue; }
+              solid++;
+              const r = px[i] / 255, g = px[i + 1] / 255, b = px[i + 2] / 255;
+              light += 0.2126 * r + 0.7152 * g + 0.0722 * b;
+              colour += Math.max(r, g, b) - Math.min(r, g, b);
+            }
+            if (solid < size * size * 0.04) return resolve('');
+            const lum = light / solid, sat = colour / solid;
+            if (lum >= 0.2) return resolve('');
+            resolve(clear > size * size * 0.15 && sat < 0.12 ? 'mono' : 'dark');
+          } catch (error) {
+            resolve('');
+          }
+        };
+        probe.onerror = function () { resolve(''); };
+        probe.src = src;
+      });
+      iconShade.set(src, job);
+      job.then(function (kind) { iconShade.set(src, kind); apply(kind); });
+    }
+
     function containerTile(ct, note) {
       const key = 'c:' + ct.name;
       const tile = el('div', 'cabin-dk-item cabin-dk-app' + (ct.started ? (ct.paused ? ' cabin-paused' : ' cabin-running') : ' cabin-stopped') + (busy.has(ct.name) ? ' cabin-busy' : ''));
@@ -6937,12 +6995,14 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EO
       if (art) {
         if (art.tagName === 'I') art.classList.add('cabin-dk-glyph');
         icon.append(art);
+        shade(art);
       } else if (ct.icon) {
         const image = el('img');
         image.alt = '';
         image.draggable = false;
         image.src = ct.icon;
         icon.append(image);
+        shade(image);
       } else {
         icon.append(el('i', 'fa fa-cube cabin-dk-noicon'));
       }
@@ -17581,6 +17641,24 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
     & .cabin-dk-app.cabin-stopped .cabin-dk-noicon {
         filter: grayscale(0.85) drop-shadow(0 2px 3px rgb(0 0 0 / 0.12));
         opacity: 0.55;
+    }
+
+    /* Dark icons on the dark theme (marked by cabin-docker.js): a plain black one is shown
+       white, any other dark one gets a soft light edge so its shape shows. */
+    &.dark .cabin-dk-app .cabin-dk-icon img.cabin-ic-mono {
+        filter: invert(1) brightness(0.92) drop-shadow(0 2px 3px rgb(0 0 0 / 0.18));
+    }
+
+    &.dark .cabin-dk-app .cabin-dk-icon img.cabin-ic-dark {
+        filter: drop-shadow(0 0 0.7px rgb(255 255 255 / 0.75)) drop-shadow(0 0 5px rgb(255 255 255 / 0.16));
+    }
+
+    &.dark .cabin-dk-app.cabin-stopped .cabin-dk-icon img.cabin-ic-mono {
+        filter: invert(1) brightness(0.92) grayscale(0.85);
+    }
+
+    &.dark .cabin-dk-app.cabin-stopped .cabin-dk-icon img.cabin-ic-dark {
+        filter: grayscale(0.85) drop-shadow(0 0 0.7px rgb(255 255 255 / 0.6));
     }
 
     & .cabin-dk-folder .cabin-dk-icon svg {
@@ -31871,7 +31949,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.15.0409 is installed."
+echo "Cabin 2026.12.16.0133 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
