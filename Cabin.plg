@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.16.0133"
+        version="2026.12.17.0523"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.16.0133
+###2026.12.17.0523
+- Settings → Cabin → **Backup**: Download Backup saves everything Cabin keeps in one file (settings, Docker and VM folders, chosen icons and web addresses, favourites, uploaded icons and background photos, your own CSS and JS); Restore from Backup puts it back after a reinstall or on a new flash drive, and Undo Last Restore takes a restore back. The Immich key, Duplicati password and Nimbus token are only in the file if you tick the box; otherwise a restore keeps the current ones.
 - Docker icon view, dark theme: black container icons no longer disappear into the background. A plain black icon (like ollama's) is shown in white, and any other dark icon (like vaultwarden's dark tile) gets a soft light edge. Colourful icons are left as they are.
 - For the Cabin iPhone app: containers' logs. The app's container page gets a Logs button next to Restart and Stop, which shows the container's latest output (Unraid's own API has no container logs, so the app asks Cabin).
 - Docker: the Containers, Running, Stopped and Updates available cards are clickable. Click one to show only those containers (in the icon view, from every folder at once; in the list, the same as its filter tabs); click it again, or Containers, to show everything.
@@ -113,10 +114,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.16.0133" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.17.0523" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.16.0133" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.17.0523" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -502,7 +503,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(in_array($cabin['docker_view'] ?? 'icons', ['icons', 'full', 'compact'], true) ? ($cabin['docker_view'] ?? 'icons') : 'icons') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.16.0133', -4) === '-dev'): ?>
+<?php if (substr('2026.12.17.0523', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -524,7 +525,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.16.0133: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.17.0523: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -1413,6 +1414,100 @@ function cabinInstall(button, plg, forced) {
 })();
 </script>
 
+<div class="title"><span class="left"><i class="fa fa-archive title"></i>_(Backup)_</span></div>
+
+One file with everything Cabin keeps: these settings, your Docker and VM folders, chosen container
+icons and web addresses, favourites, uploaded icons and background photos, and your own CSS and
+JS. Restore it after reinstalling Cabin or on a new flash drive.
+
+<div class="cabin-backup">
+<p class="cabin-backup-row">
+<button type="button" id="cabin-backup-save"><i class="fa fa-download"></i> _(Download Backup)_</button>
+<label class="cabin-backup-check"><input type="checkbox" id="cabin-backup-secrets"> _(Include the Immich key, Duplicati password and Nimbus token)_</label>
+</p>
+<p class="cabin-backup-row">
+<input type="file" id="cabin-backup-file" accept=".json,application/json" hidden>
+<button type="button" id="cabin-backup-pick"><i class="fa fa-upload"></i> _(Restore from Backup…)_</button>
+<?php if (is_file('/boot/config/plugins/Cabin/restore-undo.json')): ?>
+<button type="button" id="cabin-backup-undo"><i class="fa fa-undo"></i> _(Undo Last Restore)_</button>
+<?php endif; ?>
+<span id="cabin-backup-status" class="cabin-backup-status" role="status"></span>
+</p>
+</div>
+
+<script>
+(function () {
+  var url = '/plugins/Cabin/include/backup.php';
+  var status = document.getElementById('cabin-backup-status');
+  var file = document.getElementById('cabin-backup-file');
+  function say(text, bad) {
+    status.textContent = text;
+    status.classList.toggle('cabin-backup-bad', Boolean(bad));
+  }
+  document.getElementById('cabin-backup-save').addEventListener('click', function () {
+    var secrets = document.getElementById('cabin-backup-secrets').checked;
+    var link = document.createElement('a');
+    link.href = url + (secrets ? '?secrets=1' : '');
+    link.download = '';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    say(secrets ? 'Downloading. This file holds your passwords: keep it somewhere safe.' : 'Downloading.');
+  });
+  /** Posts the form (URL-encoded, with Unraid's token) and reloads the page when it worked. */
+  function send(fields, done) {
+    fields.csrf_token = cabinToken();
+    var request = new XMLHttpRequest();
+    request.open('POST', url);
+    request.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+    request.timeout = 120000;
+    request.onload = function () {
+      var answer = null;
+      try { answer = JSON.parse(request.responseText); } catch (e) {}
+      if (!answer) return say('The server sent no answer (HTTP ' + request.status + ').', true);
+      if (!answer.ok) return say(answer.error || 'The restore failed.', true);
+      done(answer);
+    };
+    request.onerror = request.ontimeout = function () { say('The server could not be reached.', true); };
+    request.send(Object.keys(fields).map(function (key) { return encodeURIComponent(key) + '=' + encodeURIComponent(fields[key]); }).join('&'));
+  }
+  document.getElementById('cabin-backup-pick').addEventListener('click', function () { file.value = ''; file.click(); });
+  file.addEventListener('change', function () {
+    var chosen = file.files && file.files[0];
+    if (!chosen) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var backup = null;
+      try { backup = JSON.parse(reader.result); } catch (e) {}
+      if (!backup || backup.format !== 'cabin-backup') return say("That file isn't a Cabin backup.", true);
+      var when = backup.made ? new Date(backup.made).toLocaleString() : 'an unknown date';
+      var count = Object.keys(backup.files || {}).length;
+      var message = 'Restore the backup of ' + (backup.server || 'a server') + ' from ' + when + '?\n\n'
+        + 'It replaces Cabin\'s settings and ' + count + ' file' + (count === 1 ? '' : 's') + ' (folders, icons, photos, your own CSS). '
+        + (backup.secrets ? 'It includes passwords and keys.' : 'Passwords and keys aren\'t in it, so the current ones stay.')
+        + '\n\nYou can undo it afterwards.';
+      if (!window.confirm(message)) return;
+      say('Restoring…');
+      send({ backup: reader.result }, function (answer) {
+        say('Restored ' + answer.settings + ' settings and ' + answer.files + ' files. Reloading…');
+        setTimeout(function () { location.reload(); }, 900);
+      });
+    };
+    reader.onerror = function () { say('The file could not be read.', true); };
+    reader.readAsText(chosen);
+  });
+  var undo = document.getElementById('cabin-backup-undo');
+  if (undo) undo.addEventListener('click', function () {
+    if (!window.confirm('Put back the settings and files from before the last restore?')) return;
+    say('Undoing…');
+    send({ undo: '1' }, function () {
+      say('Put back. Reloading…');
+      setTimeout(function () { location.reload(); }, 900);
+    });
+  });
+})();
+</script>
+
 <div class="title"><span class="left"><i class="fa fa-code title"></i>_(Your own changes)_</span></div>
 
 Put your own rules in these files on the flash drive. They are loaded after the theme and survive
@@ -1522,6 +1617,11 @@ foreach (($disks ?? []) as $cabinDisk) {
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/changelog.json <<'CABIN_PLUGIN_EOF'
 [
+ {
+  "version": "2026.12.17.0523",
+  "date": "2026-12-17T00:23:38-05:00",
+  "notes": "- Settings → Cabin → **Backup**: Download Backup saves everything Cabin keeps in one file (settings, Docker and VM folders, chosen icons and web addresses, favourites, uploaded icons and background photos, your own CSS and JS); Restore from Backup puts it back after a reinstall or on a new flash drive, and Undo Last Restore takes a restore back. The Immich key, Duplicati password and Nimbus token are only in the file if you tick the box; otherwise a restore keeps the current ones."
+ },
  {
   "version": "2026.12.16.0133",
   "date": "2026-12-15T20:33:36-05:00",
@@ -3887,6 +3987,208 @@ if (!is_dir(CABIN_BG_DIR)) @mkdir(CABIN_BG_DIR, 0755, true);
 cabin_bg_clear($kind);
 if (file_put_contents(CABIN_BG_DIR . "/background-$kind.$ext", $bytes) === false) cabin_bg_fail(500, 'The photo could not be saved to the flash drive.');
 echo json_encode(['saved' => true, 'width' => $info[0], 'height' => $info[1], 'url' => "/plugins/Cabin/include/background.php?kind=$kind&v=" . time()]);
+CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/include/backup.php <<'CABIN_PLUGIN_EOF'
+<?php
+// Cabin: a backup of everything Cabin keeps on the flash drive, as one file, and restoring it.
+//
+//   GET  ?secrets=1                 downloads cabin-backup-<server>-<date>.json: the settings, the
+//                                   Docker and VM folders, chosen container icons and web
+//                                   addresses, favourites, uploaded icons and background photos,
+//                                   and custom.css / custom.js / custom-login.css. The Immich key,
+//                                   Duplicati password and Nimbus token are left out unless
+//                                   secrets=1.
+//   POST backup=<the file's text>   restores it (Unraid checks csrf_token first). Settings the
+//                                   backup doesn't hold (a password left out, a setting newer than
+//                                   the backup) keep their current value. Before writing, the
+//                                   current state is saved as restore-undo.json, which
+//   POST undo=1                     puts back.
+//
+// The form is URL-encoded because Unraid doesn't pass a multipart body on to a plugin's PHP.
+
+const CABIN_BACKUP_DIR = '/boot/config/plugins/Cabin';
+const CABIN_BACKUP_CFG = CABIN_BACKUP_DIR . '/Cabin.cfg';
+const CABIN_BACKUP_DEFAULTS = '/usr/local/emhttp/plugins/Cabin/default.cfg';
+const CABIN_BACKUP_UNDO = CABIN_BACKUP_DIR . '/restore-undo.json';
+const CABIN_BACKUP_SECRETS = ['immich_key', 'duplicati_password', 'nimbus_token'];
+// Files kept as text, by name in the plugin's folder.
+const CABIN_BACKUP_TEXT = [
+    'docker-groups.json', 'vm-groups.json', 'docker-icons.json', 'docker-webui.json', 'favourites.json',
+    'custom.css', 'custom.js', 'custom-login.css',
+];
+
+function backup_answer(array $data, int $status = 200): void
+{
+    http_response_code($status);
+    header('Content-Type: application/json');
+    header('Cache-Control: no-store');
+    echo json_encode($data, JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+/** The setting names Cabin knows (default.cfg), so a backup can't add anything else. */
+function backup_known_settings(): array
+{
+    $defaults = @parse_ini_file(CABIN_BACKUP_DEFAULTS, false, INI_SCANNER_RAW);
+    return is_array($defaults) ? $defaults : [];
+}
+
+function backup_current_settings(): array
+{
+    $current = @parse_ini_file(CABIN_BACKUP_CFG, false, INI_SCANNER_RAW);
+    return is_array($current) ? $current : [];
+}
+
+/** Binary files: uploaded icons (group-icons/<name>) and background photos (background-<kind>.<ext>). */
+function backup_binary_files(): array
+{
+    $found = [];
+    foreach (glob(CABIN_BACKUP_DIR . '/group-icons/*') ?: [] as $path) {
+        if (is_file($path)) $found[] = 'group-icons/' . basename($path);
+    }
+    foreach (glob(CABIN_BACKUP_DIR . '/background-*') ?: [] as $path) {
+        if (is_file($path)) $found[] = basename($path);
+    }
+    return $found;
+}
+
+/** Whether a name from a backup is one Cabin writes, and nothing outside its folder. */
+function backup_allowed_name(string $name, bool $binary): bool
+{
+    if ($binary) {
+        return preg_match('#^group-icons/[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.(png|jpe?g|gif|webp|svg)$#i', $name) === 1
+            || preg_match('#^background-[a-z]{1,16}\.(png|jpe?g|webp|gif)$#i', $name) === 1;
+    }
+    return in_array($name, CABIN_BACKUP_TEXT, true);
+}
+
+/** Everything Cabin keeps, as a backup array. */
+function backup_collect(bool $secrets): array
+{
+    $settings = backup_current_settings();
+    $known = backup_known_settings();
+    $out = [];
+    foreach ($settings as $key => $value) {
+        if (!array_key_exists($key, $known)) continue;
+        if (!$secrets && in_array($key, CABIN_BACKUP_SECRETS, true)) continue;
+        $out[$key] = (string) $value;
+    }
+    $files = [];
+    foreach (CABIN_BACKUP_TEXT as $name) {
+        $path = CABIN_BACKUP_DIR . '/' . $name;
+        if (is_file($path)) $files[$name] = ['text' => (string) file_get_contents($path)];
+    }
+    foreach (backup_binary_files() as $name) {
+        $files[$name] = ['base64' => base64_encode((string) file_get_contents(CABIN_BACKUP_DIR . '/' . $name))];
+    }
+    $version = '';
+    if (preg_match('/version="([^"]+)"/', (string) @file_get_contents('/boot/config/plugins/Cabin.plg'), $m)) $version = $m[1];
+    return [
+        'format' => 'cabin-backup',
+        'version' => 1,
+        'cabin' => $version,
+        'server' => gethostname() ?: 'unraid',
+        'made' => gmdate('c'),
+        'secrets' => $secrets,
+        'settings' => (object) $out,
+        'files' => (object) $files,
+    ];
+}
+
+/** Writes Cabin.cfg the way Unraid's settings forms do (key="value" lines). */
+function backup_write_settings(array $settings): void
+{
+    $lines = '';
+    foreach ($settings as $key => $value) {
+        $value = str_replace(['"', "\r", "\n"], ['', '', ' '], (string) $value);
+        $lines .= $key . '="' . $value . "\"\n";
+    }
+    if (file_put_contents(CABIN_BACKUP_CFG, $lines, LOCK_EX) === false) backup_answer(['ok' => false, 'error' => 'Cabin.cfg could not be written to the flash drive.'], 500);
+}
+
+/**
+ * Puts a backup array back. Returns what it restored, for the page to report. With $exact (an
+ * undo) the settings become exactly the backup's and files it didn't have are removed, instead
+ * of the backup being laid over what is there.
+ */
+function backup_restore(array $backup, bool $exact = false): array
+{
+    if (($backup['format'] ?? '') !== 'cabin-backup' || !is_array($backup['settings'] ?? null) || !is_array($backup['files'] ?? null)) {
+        backup_answer(['ok' => false, 'error' => "That isn't a Cabin backup file."], 400);
+    }
+    // Check every file before writing anything, so a bad backup changes nothing.
+    $writes = [];
+    foreach ($backup['files'] as $name => $content) {
+        $name = (string) $name;
+        if (!is_array($content)) continue;
+        $binary = isset($content['base64']);
+        if (!backup_allowed_name($name, $binary)) continue;
+        $bytes = $binary ? base64_decode((string) $content['base64'], true) : (string) ($content['text'] ?? '');
+        if ($bytes === false || strlen($bytes) > 20 * 1024 * 1024) continue;
+        $writes[$name] = $bytes;
+    }
+
+    $known = backup_known_settings();
+    $settings = $exact ? [] : backup_current_settings();
+    $restored = 0;
+    foreach ($backup['settings'] as $key => $value) {
+        if (!array_key_exists($key, $known) || is_array($value) || is_object($value)) continue;
+        $settings[$key] = (string) $value;
+        $restored++;
+    }
+
+    backup_write_settings($settings);
+    if (!is_dir(CABIN_BACKUP_DIR . '/group-icons')) @mkdir(CABIN_BACKUP_DIR . '/group-icons', 0755, true);
+    // A restored background photo replaces any of the same kind with another extension.
+    foreach (array_keys($writes) as $name) {
+        if (preg_match('#^background-([a-z]+)\.#', $name, $m)) {
+            foreach (glob(CABIN_BACKUP_DIR . '/background-' . $m[1] . '.*') ?: [] as $old) @unlink($old);
+        }
+    }
+    if ($exact) {
+        foreach (CABIN_BACKUP_TEXT as $name) {
+            if (!isset($writes[$name])) @unlink(CABIN_BACKUP_DIR . '/' . $name);
+        }
+    }
+    foreach ($writes as $name => $bytes) {
+        if (file_put_contents(CABIN_BACKUP_DIR . '/' . $name, $bytes, LOCK_EX) === false) {
+            backup_answer(['ok' => false, 'error' => "$name could not be written to the flash drive."], 500);
+        }
+    }
+    // The automatic-update schedule follows the restored settings.
+    exec('/usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php > /dev/null 2>&1');
+    return ['settings' => $restored, 'files' => count($writes)];
+}
+
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+
+if ($method === 'GET') {
+    $backup = backup_collect(($_GET['secrets'] ?? '') === '1');
+    $name = 'cabin-backup-' . preg_replace('/[^A-Za-z0-9-]/', '', (string) $backup['server']) . '-' . date('Y-m-d') . '.json';
+    header('Content-Type: application/json');
+    header('Cache-Control: no-store');
+    header('Content-Disposition: attachment; filename="' . $name . '"');
+    echo json_encode($backup, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+}
+
+if (($_POST['undo'] ?? '') === '1') {
+    $undo = json_decode((string) @file_get_contents(CABIN_BACKUP_UNDO), true);
+    if (!is_array($undo)) backup_answer(['ok' => false, 'error' => 'There is no restore to undo.'], 404);
+    $done = backup_restore($undo, true);
+    @unlink(CABIN_BACKUP_UNDO);
+    backup_answer(['ok' => true, 'undone' => true] + $done);
+}
+
+$text = (string) ($_POST['backup'] ?? '');
+if ($text === '') backup_answer(['ok' => false, 'error' => 'Choose a backup file first.'], 400);
+$backup = json_decode($text, true);
+if (!is_array($backup)) backup_answer(['ok' => false, 'error' => "That file isn't a Cabin backup (it isn't valid JSON)."], 400);
+
+// Keep the current state (with its passwords) so the restore can be undone.
+file_put_contents(CABIN_BACKUP_UNDO, json_encode(backup_collect(true), JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), LOCK_EX);
+$done = backup_restore($backup);
+backup_answer(['ok' => true, 'from' => (string) ($backup['server'] ?? ''), 'made' => (string) ($backup['made'] ?? ''), 'secrets' => !empty($backup['secrets'])] + $done);
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/include/check-update.php <<'CABIN_PLUGIN_EOF'
 <?php
@@ -18730,6 +19032,39 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
         }
     }
 }
+
+/* Settings → Cabin → Backup */
+.cabin-backup .cabin-backup-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.8rem 1.4rem;
+    margin: 0.6rem 0;
+}
+
+.cabin-backup .cabin-backup-row button {
+    margin: 0;
+}
+
+.cabin-backup .cabin-backup-row button .fa {
+    margin-right: 0.4rem;
+}
+
+.cabin-backup .cabin-backup-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    cursor: pointer;
+}
+
+.cabin-backup .cabin-backup-status {
+    opacity: 0.8;
+}
+
+.cabin-backup .cabin-backup-status.cabin-backup-bad {
+    color: var(--tp-bad, #e5484d);
+    opacity: 1;
+}
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/styles/enhance.css <<'CABIN_PLUGIN_EOF'
 /* Elements added by scripts/enhance.js. Falls back to Unraid's own variables when the
@@ -31949,7 +32284,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.16.0133 is installed."
+echo "Cabin 2026.12.17.0523 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
