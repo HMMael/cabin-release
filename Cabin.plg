@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.28.0226"
+        version="2026.12.28.0231"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.28.0226
+###2026.12.28.0231
+- Fixed: the Plugins window's Check for updates button (and Update all, when there are updates) never showed. Unraid adds its own buttons a moment after the page loads, so Cabin found none and hid both; they are now looked up when you click.
 - Main is a Disk Utility window, like the Mac's (new default). A sidebar lists the drives grouped as Array, Pools (members under their pool) and Boot, each with a health dot. **Overview** shows one storage bar for every volume, like About This Mac → Storage, and a row per drive with usage, temperature, a live activity graph and a Healthy / Warning / Failing badge. Click a drive for its usage, a live read/write graph, facts with SMART figures (power-on time, reallocated and pending sectors, NVMe wear and media errors) and Spin down/up, Browse, Log and SMART, scrub &amp; settings. The toolbar spins all disks up or down, starts a parity check and runs the mover; **Array** opens a sheet with start/stop, parity history, mover and power. Right-click a drive for its actions. SMART is only read while a drive spins, so the page never wakes a sleeping disk. Settings → Cabin → Main page goes back to Unraid's tables.
 - Settings, Tools, Plugins and Users are Finder-style windows, like Docker (new default): a sidebar with the sections, colourful icons like the Mac's System Settings, search and an Icons / List switch. Settings and Tools: right-click an item for Open in New Tab or Add to Favourites. Plugins: a blue dot on each plugin with an update, an Updates list, Check for updates and Update all in the toolbar; click a plugin for its details along the bottom (Settings, Update, Release Notes, Support Thread, Uninstall), double-click opens its settings. Users: avatars grouped as Administrators and Share users, with Add user. Settings → Cabin → Settings, Tools, Plugins and Users goes back to Unraid's layout.
 - Settings → Cabin → **Backup**: Download Backup saves everything Cabin keeps in one file (settings, Docker and VM folders, chosen icons and web addresses, favourites, uploaded icons and background photos, your own CSS and JS); Restore from Backup puts it back after a reinstall or on a new flash drive, and Undo Last Restore takes a restore back. The Immich key, Duplicati password and Nimbus token are only in the file if you tick the box; otherwise a restore keeps the current ones.
@@ -116,10 +117,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.28.0226" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.28.0231" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.28.0226" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.28.0231" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -513,7 +514,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(in_array($cabin['docker_view'] ?? 'icons', ['icons', 'full', 'compact'], true) ? ($cabin['docker_view'] ?? 'icons') : 'icons') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.28.0226', -4) === '-dev'): ?>
+<?php if (substr('2026.12.28.0231', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -535,7 +536,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.28.0226: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.28.0231: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -1653,6 +1654,11 @@ foreach (($disks ?? []) as $cabinDisk) {
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/changelog.json <<'CABIN_PLUGIN_EOF'
 [
+ {
+  "version": "2026.12.28.0231",
+  "date": "2026-12-27T21:31:10-05:00",
+  "notes": "- Fixed: the Plugins window's Check for updates button (and Update all, when there are updates) never showed. Unraid adds its own buttons a moment after the page loads, so Cabin found none and hid both; they are now looked up when you click."
+ },
  {
   "version": "2026.12.28.0226",
   "date": "2026-12-27T21:26:51-05:00",
@@ -9090,16 +9096,23 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-finder.js <<'CABIN_PLUGIN_EO
     info.hidden = true;
     win.wrap.after(info);
 
-    const checkAll = document.querySelector('#checkall input');
-    const updateAll = document.querySelector('#updateall input');
-    checkButton.addEventListener('click', function () { if (checkAll) checkAll.click(); });
-    updateAllButton.addEventListener('click', function () { if (updateAll) updateAll.click(); });
-    if (!checkAll) checkButton.hidden = true;
-    const updateAllBox = document.getElementById('updateall');
+    // Unraid adds its Check For Updates and Update All buttons after the page has loaded, so
+    // they are looked up when needed, not once at the start (which hid both for good).
+    checkButton.addEventListener('click', function () {
+      const checkAll = document.querySelector('#checkall input');
+      if (checkAll) checkAll.click();
+      else if (typeof window.openPlugin === 'function') window.openPlugin('checkall', 'Plugin Update Check', ':return');
+    });
+    updateAllButton.addEventListener('click', function () {
+      const updateAll = document.querySelector('#updateall input');
+      if (updateAll) updateAll.click();
+    });
     function syncUpdateAll() {
-      updateAllButton.hidden = !updateAllBox || updateAllBox.style.display === 'none';
+      const box = document.getElementById('updateall');
+      const hidden = !box || box.style.display === 'none' || !box.querySelector('input');
+      if (updateAllButton.hidden !== hidden) updateAllButton.hidden = hidden;
     }
-    if (updateAllBox) new MutationObserver(syncUpdateAll).observe(updateAllBox, { attributes: true, attributeFilter: ['style'] });
+    setInterval(function () { if (!document.hidden) syncUpdateAll(); }, 1500);
     syncUpdateAll();
 
     let plugins = [];
@@ -35116,7 +35129,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.28.0226 is installed."
+echo "Cabin 2026.12.28.0231 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
