@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.18.0706"
+        version="2026.12.28.0226"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.18.0706
+###2026.12.28.0226
+- Main is a Disk Utility window, like the Mac's (new default). A sidebar lists the drives grouped as Array, Pools (members under their pool) and Boot, each with a health dot. **Overview** shows one storage bar for every volume, like About This Mac → Storage, and a row per drive with usage, temperature, a live activity graph and a Healthy / Warning / Failing badge. Click a drive for its usage, a live read/write graph, facts with SMART figures (power-on time, reallocated and pending sectors, NVMe wear and media errors) and Spin down/up, Browse, Log and SMART, scrub &amp; settings. The toolbar spins all disks up or down, starts a parity check and runs the mover; **Array** opens a sheet with start/stop, parity history, mover and power. Right-click a drive for its actions. SMART is only read while a drive spins, so the page never wakes a sleeping disk. Settings → Cabin → Main page goes back to Unraid's tables.
 - Settings, Tools, Plugins and Users are Finder-style windows, like Docker (new default): a sidebar with the sections, colourful icons like the Mac's System Settings, search and an Icons / List switch. Settings and Tools: right-click an item for Open in New Tab or Add to Favourites. Plugins: a blue dot on each plugin with an update, an Updates list, Check for updates and Update all in the toolbar; click a plugin for its details along the bottom (Settings, Update, Release Notes, Support Thread, Uninstall), double-click opens its settings. Users: avatars grouped as Administrators and Share users, with Add user. Settings → Cabin → Settings, Tools, Plugins and Users goes back to Unraid's layout.
 - Settings → Cabin → **Backup**: Download Backup saves everything Cabin keeps in one file (settings, Docker and VM folders, chosen icons and web addresses, favourites, uploaded icons and background photos, your own CSS and JS); Restore from Backup puts it back after a reinstall or on a new flash drive, and Undo Last Restore takes a restore back. The Immich key, Duplicati password and Nimbus token are only in the file if you tick the box; otherwise a restore keeps the current ones.
 - Docker icon view, dark theme: black container icons no longer disappear into the background. A plain black icon (like ollama's) is shown in white, and any other dark icon (like vaultwarden's dark tile) gets a soft light edge. Colourful icons are left as they are.
@@ -115,10 +116,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.18.0706" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.28.0226" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.18.0706" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.28.0226" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -206,6 +207,10 @@ if (isset($themeHelper) && method_exists($themeHelper, 'isTopNavTheme') && !$the
 <?php if (($cabin['system_view'] ?? 'finder') === 'finder' && preg_match('#^/(Settings|Tools|Plugins|Users)/?$#', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH))): ?>
 <script>document.documentElement.classList.add('cabin-fw-page');</script>
 <script defer src="<?php autov('/plugins/Cabin/scripts/cabin-finder.js') ?>"></script>
+<?php endif; ?>
+<?php if (($cabin['main_view'] ?? 'disks') === 'disks' && preg_match('#^/Main/?$#', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH))): ?>
+<script>document.documentElement.classList.add('cabin-du-page');</script>
+<script defer src="<?php autov('/plugins/Cabin/scripts/cabin-disks.js') ?>"></script>
 <?php endif; ?>
 <?php if (($cabin['shares_view'] ?? 'finder') === 'finder' && preg_match('#^/Shares/?$#i', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH))): ?>
 <script defer src="<?php autov('/plugins/Cabin/scripts/cabin-shares.js') ?>"></script>
@@ -508,7 +513,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(in_array($cabin['docker_view'] ?? 'icons', ['icons', 'full', 'compact'], true) ? ($cabin['docker_view'] ?? 'icons') : 'icons') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.18.0706', -4) === '-dev'): ?>
+<?php if (substr('2026.12.28.0226', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -530,7 +535,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.18.0706: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.28.0226: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -1041,6 +1046,19 @@ _(User shares)_:
 > Folders in a grid, like the Mac's Finder: click one to see its size, free space, storage and
 > SMB / NFS access, double-click to open it in the File Manager. The Icons / List switch on the
 > page goes back to the table; each browser remembers its choice.
+
+<div class="title"><span class="left"><i class="fa fa-hdd-o title"></i>_(Main page)_</span></div>
+
+_(Page layout)_:
+: <select name="main_view">
+  <?=mk_option($cabin['main_view'] ?? 'disks', "disks", _("Disk Utility window"))?>
+  <?=mk_option($cabin['main_view'] ?? 'disks', "unraid", _("Unraid's tables"))?>
+  </select>
+
+> The drives in a sidebar like the Mac's Disk Utility, with an overview of all storage. Click a
+> drive for its usage, live activity, SMART figures and health, and actions such as spin down,
+> browse and the disk log. Start, stop, parity check and the other array actions are in the
+> Array sheet on the toolbar.
 
 <div class="title"><span class="left"><i class="fa fa-window-maximize title"></i>_(Settings, Tools, Plugins and Users)_</span></div>
 
@@ -1636,6 +1654,11 @@ CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/changelog.json <<'CABIN_PLUGIN_EOF'
 [
  {
+  "version": "2026.12.28.0226",
+  "date": "2026-12-27T21:26:51-05:00",
+  "notes": "- Main is a Disk Utility window, like the Mac's (new default). A sidebar lists the drives grouped as Array, Pools (members under their pool) and Boot, each with a health dot. **Overview** shows one storage bar for every volume, like About This Mac → Storage, and a row per drive with usage, temperature, a live activity graph and a Healthy / Warning / Failing badge. Click a drive for its usage, a live read/write graph, facts with SMART figures (power-on time, reallocated and pending sectors, NVMe wear and media errors) and Spin down/up, Browse, Log and SMART, scrub & settings. The toolbar spins all disks up or down, starts a parity check and runs the mover; **Array** opens a sheet with start/stop, parity history, mover and power. Right-click a drive for its actions. SMART is only read while a drive spins, so the page never wakes a sleeping disk. Settings → Cabin → Main page goes back to Unraid's tables."
+ },
+ {
   "version": "2026.12.18.0706",
   "date": "2026-12-18T02:06:57-05:00",
   "notes": "- Settings, Tools, Plugins and Users are Finder-style windows, like Docker (new default): a sidebar with the sections, colourful icons like the Mac's System Settings, search and an Icons / List switch. Settings and Tools: right-click an item for Open in New Tab or Add to Favourites. Plugins: a blue dot on each plugin with an update, an Updates list, Check for updates and Update all in the toolbar; click a plugin for its details along the bottom (Settings, Update, Release Notes, Support Thread, Uninstall), double-click opens its settings. Users: avatars grouped as Administrators and Share users, with Add user. Settings → Cabin → Settings, Tools, Plugins and Users goes back to Unraid's layout."
@@ -1913,6 +1936,7 @@ log_highlight="yes"
 nimbus_token=""
 shares_view="finder"
 system_view="finder"
+main_view="disks"
 apps_style="mac"
 prefetch="yes"
 vm_view="icons"
@@ -6306,6 +6330,873 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-ct-icons.js <<'CABIN_PLUGIN_
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
+})();
+CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-disks.js <<'CABIN_PLUGIN_EOF'
+/*
+ * Cabin: the Main page as a Disk Utility window, in the look of the Finder windows
+ * (cabin-finder.js). Unraid's tables stay on the page, hidden, as the source: they are read on
+ * every live update, and every action is done by Unraid's own buttons and functions.
+ *
+ *  Sidebar     Overview, then the drives grouped like Disk Utility: Array, Pools (members
+ *              indented under their pool), Boot and any other table on the page.
+ *  Overview    one storage bar for every volume, like About This Mac → Storage, and a row per
+ *              drive with temperature, activity and health.
+ *  Drive       usage, live read/write graph, facts (with SMART figures from Unraid's own
+ *              SmartInfo.php) and actions: spin down/up, browse, log, SMART and settings.
+ *  Toolbar     spin up/down all, parity check, mover, and "Array", a sheet with Unraid's
+ *              Array Operation cards (start/stop, history, reboot …).
+ *  Health      Healthy / Warning / Failing from the device state, the error count, the
+ *              temperature and the SMART counts that point to a wearing drive.
+ * Settings → Cabin → "Main page" switches back to Unraid's tables.
+ */
+(function () {
+  'use strict';
+
+  if (!/^\/Main\/?$/.test(location.pathname)) return;
+  const root = document.documentElement;
+
+  const SVG = {
+    hdd: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="12" cy="11" r="3.5"/><path d="M12 11l3.5 4.5"/><circle cx="17.5" cy="17" r=".6"/></svg>',
+    ssd: '<svg viewBox="0 0 24 24"><rect x="2.5" y="7" width="19" height="10" rx="2"/><path d="M6 10.5h5v3H6zM14 10.5h1.5M17 10.5h1.5M14 13.5h4.5"/></svg>',
+    usb: '<svg viewBox="0 0 24 24"><rect x="7" y="8" width="10" height="13" rx="2"/><path d="M9 8V3h6v5M10.5 5h.01M13.5 5h.01"/></svg>',
+    overview: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M8 15h3"/></svg>',
+    pool: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>',
+    parity: '<svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>',
+    up: '<svg viewBox="0 0 24 24"><path d="M12 19V6M6 11l6-6 6 6"/></svg>',
+    down: '<svg viewBox="0 0 24 24"><path d="M12 5v13M6 13l6 6 6-6"/></svg>',
+    check: '<svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>',
+    mover: '<svg viewBox="0 0 24 24"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg>',
+    power: '<svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>',
+    search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+  };
+
+  // ---- Small helpers ----------------------------------------------------------------------
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+
+  function button(className, label, svg, text) {
+    const node = el('button', className);
+    node.type = 'button';
+    node.title = label;
+    node.setAttribute('aria-label', label);
+    node.innerHTML = svg || '';
+    if (text) node.append(el('span', '', text));
+    return node;
+  }
+
+  function stored(key, fallback) {
+    try { return localStorage.getItem(key) || fallback; } catch (error) { return fallback; }
+  }
+
+  function store(key, value) {
+    try { localStorage.setItem(key, value); } catch (error) { /* storage blocked */ }
+  }
+
+  function clean(text) {
+    return (text || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function confirmBox(options) {
+    if (typeof window.cabinModal === 'function') return window.cabinModal(options).then(Boolean);
+    return Promise.resolve(window.confirm(options.title + '\n\n' + [].concat(options.message || []).join('\n')));
+  }
+
+  /** "931.8 KB/s" → bytes per second. */
+  function rate(text) {
+    const match = /([\d.,]+)\s*([KMGT]?)B/i.exec(text || '');
+    if (!match) return 0;
+    const scale = { '': 1, K: 1e3, M: 1e6, G: 1e9, T: 1e12 }[match[2].toUpperCase()] || 1;
+    return parseFloat(match[1].replace(/,/g, '')) * scale;
+  }
+
+  /** "373 GB" → bytes, for the storage bar. */
+  function bytes(text) {
+    const match = /([\d.,]+)\s*([KMGTP]?)B\b/i.exec(text || '');
+    if (!match) return 0;
+    const scale = { '': 1, K: 1e3, M: 1e6, G: 1e9, T: 1e12, P: 1e15 }[match[2].toUpperCase()] || 1;
+    return parseFloat(match[1].replace(/,/g, '')) * scale;
+  }
+
+  function nicely(value) {
+    if (!value) return '0 B';
+    const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+    let index = 0;
+    while (value >= 1000 && index < units.length - 1) { value /= 1000; index++; }
+    return (value >= 100 || index === 0 ? Math.round(value) : value.toFixed(value >= 10 ? 1 : 2)) + ' ' + units[index];
+  }
+
+  // ---- Reading Unraid's tables --------------------------------------------------------------
+  const GROUPS = { array: 'Array', pools: 'Pools', boot: 'Boot', other: 'Other devices' };
+
+  function groupOf(body) {
+    const id = body.id || '';
+    if (id === 'array_devices') return 'array';
+    if (/^pool_device/.test(id)) return 'pools';
+    if (id === 'boot_device') return 'boot';
+    return 'other';
+  }
+
+  function deviceLink(row) {
+    return row.querySelector('a[href^="/Main/Device?name="], a[href^="/Main/Flash?name="]');
+  }
+
+  function readRow(row, group, body) {
+    const link = deviceLink(row);
+    const cells = row.cells;
+    const id = new URLSearchParams(link.getAttribute('href').split('?')[1] || '').get('name') || link.textContent.trim();
+    const orb = row.querySelector('i.orb');
+    const orbColour = orb ? ((/(\w+)-orb/.exec(orb.className) || [])[1] || '') : '';
+    const tip = row.querySelector('a.info > i.orb + span');
+    const desc = cells[1];
+    const model = desc ? clean((desc.querySelector('span[style*="bitstream"]') || desc).textContent) : '';
+    const descText = desc ? clean(desc.textContent) : '';
+    const tail = /-\s*([\d.,]+\s*[KMGTP]?B)\s*\(([^)]+)\)\s*$/.exec(descText) || [];
+    const glyph = desc && desc.querySelector('i.icon');
+    const log = desc && desc.querySelector('[onclick*="openTerminal"]');
+    const browse = row.querySelector('a.view[href]');
+    const temp = cells[2];
+    const usage = function (cell) {
+      const box = cell && cell.querySelector('.usage-disk');
+      if (!box) return null;
+      const bar = box.querySelector('span[style*="width"]');
+      return { text: clean(box.textContent), pct: bar ? parseFloat(bar.style.width) || 0 : 0 };
+    };
+    const used = usage(cells[8]);
+    const free = usage(cells[9]);
+    const toggle = orb && orb.getAttribute('onclick');
+    return {
+      id: id,
+      name: clean(link.textContent),
+      href: link.getAttribute('href'),
+      group: group,
+      body: body.id,
+      orb: orb,
+      colour: orbColour,
+      stateText: tip ? clean(tip.innerHTML.replace(/<br\s*\/?>/gi, '. ').replace(/<[^>]+>/g, '')).replace(/\.?\s*Click to .*$/i, '') : '',
+      model: model.replace(/_/g, ' '),
+      capacity: tail[1] || '',
+      dev: tail[2] || '',
+      kind: glyph && /nvme/.test(glyph.className) ? 'ssd' : glyph && /usb/.test(glyph.className) ? 'usb' : /ssd|nvme|evo|samsung/i.test(model) ? 'ssd' : 'hdd',
+      tempText: temp ? clean(temp.textContent) : '',
+      tempLevel: temp ? temp.getAttribute('data-level') || '' : '',
+      reads: cells[3] ? clean((cells[3].querySelector('.diskio') || cells[3]).textContent) : '',
+      writes: cells[4] ? clean((cells[4].querySelector('.diskio') || cells[4]).textContent) : '',
+      errors: cells[5] ? parseInt(clean(cells[5].textContent).replace(/,/g, ''), 10) || 0 : 0,
+      fs: cells[6] && cells.length > 7 ? clean(cells[6].textContent) : '',
+      size: cells[7] ? clean(cells[7].textContent) : '',
+      used: used,
+      free: free,
+      browse: browse ? browse.getAttribute('href') : '',
+      log: log,
+      spun: orbColour !== 'grey' && !/standby|spun down/i.test(temp ? temp.textContent : ''),
+      canSpin: !!(toggle && /toggle_state/.test(toggle)),
+      member: false,
+      members: [],
+    };
+  }
+
+  function read() {
+    const drives = [];
+    const summaries = {};
+    document.querySelectorAll('#displaybox table.disk_status').forEach(function (table) {
+      [...table.tBodies].forEach(function (body) {
+        const group = groupOf(body);
+        let pool = null;
+        [...body.rows].forEach(function (row) {
+          if (deviceLink(row)) {
+            const drive = readRow(row, group, body);
+            if (group === 'pools') {
+              if (!pool) pool = drive;
+              else { drive.member = true; drive.pool = pool.id; pool.members.push(drive.id); }
+            }
+            drives.push(drive);
+          } else if (row.classList.contains('tr_last') || /\b(Array|Pool) of\b/.test(row.textContent)) {
+            summaries[group === 'pools' && pool ? pool.id : group] = clean(row.cells[1] ? row.cells[1].textContent : '');
+          }
+        });
+      });
+    });
+    return { drives: drives, summaries: summaries };
+  }
+
+  function arrayState() {
+    const form = document.forms.arrayOps;
+    const state = form && form.startState ? form.startState.value : '';
+    const parityRow = [...document.querySelectorAll('.ArrayOperation-Table tr')].find(function (row) { return /Parity check/i.test(row.cells[0] ? row.cells[0].textContent : ''); });
+    return {
+      started: /STARTED/i.test(state),
+      label: state ? state.charAt(0) + state.slice(1).toLowerCase() : '',
+      parity: parityRow && parityRow.cells[1] ? clean(parityRow.cells[1].textContent) : '',
+    };
+  }
+
+  // ---- SMART, from Unraid's own endpoint ----------------------------------------------------
+  const smart = {};
+  const smartAsked = {};
+
+  function csrf() {
+    const input = document.querySelector('input[name="csrf_token"]');
+    return (input && input.value) || window.csrf_token || '';
+  }
+
+  /**
+   * Asks SmartInfo.php for a drive's attributes, at most every 10 minutes and only while the
+   * drive spins, so a look at the page never wakes a sleeping disk.
+   */
+  function loadSmart(drive, done) {
+    if (!drive.dev || drive.kind === 'usb' || !drive.spun) return;
+    const key = drive.id;
+    if (smartAsked[key] && Date.now() - smartAsked[key] < 600000) return;
+    smartAsked[key] = Date.now();
+    const body = new URLSearchParams({ cmd: 'attributes', port: drive.dev, name: drive.id, csrf_token: csrf() });
+    fetch('/webGui/include/SmartInfo.php', { method: 'POST', body: body, credentials: 'same-origin' })
+      .then(function (response) { return response.ok ? response.text() : ''; })
+      .then(function (html) {
+        if (!html) return;
+        const table = document.createElement('table');
+        table.innerHTML = '<tbody>' + html + '</tbody>';
+        const facts = {};
+        [...table.rows].forEach(function (row) {
+          const cells = row.cells;
+          if (cells.length < 3) return;
+          const name = clean(cells[1].textContent).toLowerCase();
+          facts[name] = clean(cells[cells.length - 1].textContent);
+        });
+        smart[key] = facts;
+        done();
+      })
+      .catch(function () { /* SMART is a bonus */ });
+  }
+
+  function smartNumber(facts, name) {
+    if (!facts || facts[name] === undefined) return null;
+    const match = /-?[\d,]+/.exec(facts[name]);
+    return match ? parseInt(match[0].replace(/,/g, ''), 10) : null;
+  }
+
+  /** The SMART lines worth showing, with a warning flag on the ones that point to wear. */
+  function smartFacts(drive) {
+    const facts = smart[drive.id];
+    if (!facts) return [];
+    const list = [];
+    const add = function (label, name, bad) {
+      if (facts[name] === undefined) return;
+      const number = smartNumber(facts, name);
+      list.push({ label: label, value: facts[name], warn: bad && number !== null && bad(number) });
+    };
+    add('Power-on time', 'power on hours');
+    add('Reallocated sectors', 'reallocated sector count', function (n) { return n > 0; });
+    add('Pending sectors', 'current pending sector', function (n) { return n > 0; });
+    add('Uncorrectable', 'offline uncorrectable', function (n) { return n > 0; });
+    // A lifetime count, usually from one loose-cable moment: shown in amber, not a warning.
+    add('Cable (CRC) errors', 'udma crc error count', function (n) { return n > 0; });
+    if (list.length && list[list.length - 1].label === 'Cable (CRC) errors') list[list.length - 1].soft = true;
+    add('Critical warning', 'critical warning', function (n) { return n !== 0; });
+    add('Wear', 'percentage used', function (n) { return n >= 90; });
+    add('Media errors', 'media and data integrity errors', function (n) { return n > 0; });
+    add('Unsafe shutdowns', 'unsafe shutdowns');
+    add('Written', 'data units written');
+    return list;
+  }
+
+  /** Healthy / Warning / Failing, and why. */
+  function health(drive) {
+    const reasons = [];
+    let level = 'good';
+    if (drive.colour === 'red') { level = 'bad'; reasons.push(drive.stateText || 'Device is disabled'); }
+    if (drive.colour === 'yellow' || drive.colour === 'blue') { reasons.push(drive.stateText || 'Device needs attention'); }
+    if (drive.errors > 0) reasons.push(drive.errors + ' read/write error' + (drive.errors === 1 ? '' : 's'));
+    if (drive.tempLevel === 'hot') reasons.push('Running hot (' + drive.tempText + ')');
+    smartFacts(drive).forEach(function (fact) { if (fact.warn && !fact.soft) reasons.push(fact.label + ': ' + fact.value); });
+    if (level !== 'bad' && reasons.length) level = 'warn';
+    return { level: level, label: { good: 'Healthy', warn: 'Warning', bad: 'Failing' }[level], reasons: reasons };
+  }
+
+  // ---- Activity history, for the graphs ----------------------------------------------------
+  const history = {};
+  const HISTORY = 60;
+
+  function sample(drives) {
+    drives.forEach(function (drive) {
+      const list = history[drive.id] || (history[drive.id] = []);
+      list.push([rate(drive.reads), rate(drive.writes)]);
+      if (list.length > HISTORY) list.shift();
+    });
+  }
+
+  function graph(id, wide) {
+    const list = history[id] || [];
+    const width = wide ? 320 : 64;
+    const height = wide ? 64 : 18;
+    const peak = Math.max(1, ...list.map(function (pair) { return Math.max(pair[0], pair[1]); }));
+    const line = function (index) {
+      return list.map(function (pair, i) {
+        const x = (HISTORY - list.length + i) / (HISTORY - 1) * width;
+        const y = height - 1 - pair[index] / peak * (height - 2);
+        return x.toFixed(1) + ',' + y.toFixed(1);
+      }).join(' ');
+    };
+    const svg = '<svg class="cabin-du-graph" viewBox="0 0 ' + width + ' ' + height + '" preserveAspectRatio="none" aria-hidden="true">' +
+      '<polyline class="cabin-du-r" points="' + line(0) + '"/><polyline class="cabin-du-w" points="' + line(1) + '"/></svg>';
+    const box = el('span', 'cabin-du-graph-box' + (wide ? ' cabin-du-graph-wide' : ''));
+    box.innerHTML = svg;
+    return box;
+  }
+
+  // ---- The menu (shared look with the Finder windows) --------------------------------------
+  let openMenu = null;
+
+  function closeMenu() {
+    if (openMenu) openMenu.remove();
+    openMenu = null;
+  }
+
+  function showMenu(x, y, items) {
+    closeMenu();
+    const menu = el('div', 'cabin-dk-menu');
+    menu.setAttribute('role', 'menu');
+    items.filter(Boolean).forEach(function (item) {
+      if (item.sep) { menu.append(el('div', 'cabin-dk-menu-sep')); return; }
+      const entry = el(item.href ? 'a' : 'button', 'cabin-dk-menu-item' + (item.danger ? ' cabin-danger' : ''));
+      entry.setAttribute('role', 'menuitem');
+      if (item.href) entry.href = item.href; else entry.type = 'button';
+      entry.append(el('span', '', item.label));
+      entry.addEventListener('click', function (event) {
+        if (!item.href) event.preventDefault();
+        closeMenu();
+        if (item.action) item.action();
+      });
+      menu.append(entry);
+    });
+    document.body.append(menu);
+    const box = menu.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(x, innerWidth - box.width - 8)) + 'px';
+    menu.style.top = Math.max(8, Math.min(y, innerHeight - box.height - 8)) + 'px';
+    openMenu = menu;
+    const first = menu.querySelector('.cabin-dk-menu-item');
+    if (first) first.focus({ preventScroll: true });
+  }
+
+  document.addEventListener('mousedown', function (event) { if (openMenu && !openMenu.contains(event.target)) closeMenu(); }, true);
+  document.addEventListener('keydown', function (event) { if (event.key === 'Escape') { closeMenu(); closeSheet(); } });
+  window.addEventListener('scroll', closeMenu, true);
+  window.addEventListener('resize', closeMenu);
+
+  // ---- Actions, all done by Unraid ---------------------------------------------------------
+  function spin(drive, up) {
+    if (typeof window.toggle_state === 'function') window.toggle_state('Device', drive.id, up ? 'up' : 'down');
+    else if (drive.orb) drive.orb.click();
+  }
+
+  function openLog(drive) {
+    if (drive.log) drive.log.click();
+  }
+
+  function clickById(id) {
+    const node = document.getElementById(id);
+    if (node && !node.disabled) { node.click(); return true; }
+    return false;
+  }
+
+  function parityCheck() {
+    const form = document.forms.arrayOps;
+    const start = form && form.querySelector('input[name="cmdCheck"]');
+    if (!start) { openSheet(); return; }
+    const correct = form.querySelector('input[name="optionCorrect"]');
+    confirmBox({
+      title: start.value === 'Check' ? 'Start a parity check?' : start.value + '?',
+      message: [correct && correct.type === 'checkbox' ? (correct.checked ? 'Corrections will be written to parity.' : 'Parity will be checked without writing corrections.') : 'Unraid will read every disk in the array.', 'It can take several hours, and the disks stay busy until it finishes.'],
+      confirm: 'Start',
+    }).then(function (yes) { if (yes) start.click(); });
+  }
+
+  function menuFor(drive, select) {
+    return [
+      select ? { label: 'Show details', action: function () { select(drive.id); } } : null,
+      drive.canSpin ? { label: drive.spun ? 'Spin down' : 'Spin up', action: function () { spin(drive, !drive.spun); } } : null,
+      { sep: true },
+      drive.browse ? { label: 'Browse files', href: drive.browse } : null,
+      drive.log ? { label: 'Disk log', action: function () { openLog(drive); } } : null,
+      { label: drive.href.indexOf('Flash') > -1 ? 'Flash settings and backup' : 'SMART, scrub and settings', href: drive.href },
+    ];
+  }
+
+  // ---- The Array sheet: Unraid's Array Operation cards, moved inside the window ------------
+  let sheet = null;
+  let sheetBody = null;
+
+  function opsSource() {
+    const grid = document.querySelector('#displaybox .tp-ops');
+    if (grid) return grid;
+    const table = document.querySelector('#displaybox table.ArrayOperation-Table');
+    return table ? (table.closest('form') || table).parentElement : null;
+  }
+
+  /** Moves Unraid's Array Operation cards into the (hidden) sheet once Cabin has built them. */
+  function adoptOps() {
+    if (!sheetBody) return;
+    const grid = document.querySelector('#displaybox .tp-ops');
+    if (grid && grid.parentElement !== sheetBody) sheetBody.append(grid);
+  }
+
+  function openSheet() {
+    if (!sheet) return;
+    adoptOps();
+    const source = opsSource();
+    if (source && !sheetBody.contains(source) && source.matches('.tp-ops')) sheetBody.append(source);
+    sheet.hidden = false;
+    requestAnimationFrame(function () { sheet.classList.add('cabin-du-sheet-open'); });
+    const focus = sheet.querySelector('input[type="button"], input[type="submit"], button');
+    if (focus) focus.focus({ preventScroll: true });
+  }
+
+  function closeSheet() {
+    if (!sheet || sheet.hidden) return;
+    sheet.classList.remove('cabin-du-sheet-open');
+    setTimeout(function () { sheet.hidden = true; }, 180);
+  }
+
+  // ---- The window -------------------------------------------------------------------------
+  function start() {
+    const tables = [...document.querySelectorAll('#displaybox table.disk_status')];
+    if (!tables.length || document.querySelector('.cabin-du')) return;
+
+    // Hide Unraid's tables (with their titles) and the Array Operation section; it opens in
+    // the sheet instead.
+    const firstTitle = [];
+    tables.forEach(function (table) {
+      const box = table.closest('.TableContainer') || table;
+      box.classList.add('cabin-fw-source');
+      let title = box.previousElementSibling;
+      while (title && !title.matches('div.title') && title.matches('p, script, br, :empty')) title = title.previousElementSibling;
+      if (title && title.matches('div.title')) { title.classList.add('cabin-fw-source'); firstTitle.push(title); }
+    });
+    const opsTitle = [...document.querySelectorAll('#displaybox div.title')].find(function (title) { return /Array Operation/i.test(title.textContent); });
+    if (opsTitle) opsTitle.classList.add('cabin-fw-source');
+
+    const wrap = el('div', 'cabin-fw cabin-du');
+    wrap.setAttribute('aria-label', 'Storage');
+
+    // Toolbar
+    const bar = el('div', 'cabin-dk-bar');
+    const path = el('div', 'cabin-dk-path');
+    path.append(el('span', 'cabin-dk-crumb cabin-here', 'Storage'));
+    const status = el('span', 'cabin-du-state');
+    path.append(status);
+    const tools = el('div', 'cabin-dk-tools');
+    const upAll = button('', 'Spin up all disks', SVG.up);
+    const downAll = button('', 'Spin down all disks', SVG.down);
+    const check = button('', 'Parity check', SVG.check);
+    const mover = button('', 'Run the mover', SVG.mover);
+    upAll.addEventListener('click', function () { clickById('spinup-button'); });
+    downAll.addEventListener('click', function () { clickById('spindown-button'); });
+    check.addEventListener('click', parityCheck);
+    mover.addEventListener('click', function () {
+      confirmBox({ title: 'Run the mover now?', message: 'Files waiting on the cache move to the array.', confirm: 'Move' })
+        .then(function (yes) { if (yes) clickById('mover-button'); });
+    });
+    tools.append(upAll, downAll, check, mover);
+    const arrayButton = el('button', 'cabin-du-array-button');
+    arrayButton.type = 'button';
+    arrayButton.innerHTML = SVG.power + '<span>Array</span>';
+    arrayButton.title = 'Array operations: start, stop, parity history, power';
+    arrayButton.addEventListener('click', openSheet);
+    const searchBox = el('label', 'cabin-dk-search');
+    searchBox.innerHTML = SVG.search;
+    const search = el('input');
+    search.type = 'search';
+    search.placeholder = 'Search drives';
+    search.setAttribute('aria-label', 'Search drives');
+    searchBox.append(search);
+    bar.append(path, tools, arrayButton, searchBox);
+
+    // Body
+    const body = el('div', 'cabin-fw-body');
+    const nav = el('nav', 'cabin-fw-side');
+    nav.setAttribute('aria-label', 'Drives');
+    const side = el('div', 'cabin-fw-side-list');
+    nav.append(side);
+    const main = el('div', 'cabin-fw-main cabin-du-main');
+    body.append(nav, main);
+
+    // Sheet
+    sheet = el('div', 'cabin-du-sheet');
+    sheet.hidden = true;
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-label', 'Array operations');
+    const sheetHead = el('div', 'cabin-du-sheet-head');
+    sheetHead.append(el('b', '', 'Array'));
+    const done = el('button', 'cabin-du-done', 'Done');
+    done.type = 'button';
+    done.addEventListener('click', closeSheet);
+    sheetHead.append(done);
+    sheetBody = el('div', 'cabin-du-sheet-body');
+    sheet.append(sheetHead, sheetBody);
+    const scrim = el('div', 'cabin-du-scrim');
+    scrim.addEventListener('click', closeSheet);
+    sheet.prepend(scrim);
+
+    const foot = el('div', 'cabin-dk-status');
+    const count = el('span', 'cabin-dk-count');
+    foot.append(count);
+    wrap.append(bar, body, foot, sheet);
+
+    const anchor = firstTitle[0] || tables[0].closest('.TableContainer') || tables[0];
+    anchor.before(wrap);
+    root.classList.add('cabin-fw-on');
+
+    let selected = stored('cabin-du-selected', 'overview');
+    let data = read();
+    let lastShape = '';
+
+    function find(id) { return data.drives.find(function (drive) { return drive.id === id; }); }
+
+    function select(id) {
+      selected = id;
+      store('cabin-du-selected', id);
+      draw(true);
+    }
+
+    function dot(drive) {
+      const level = health(drive).level;
+      const node = el('span', 'cabin-du-dot cabin-du-' + (level !== 'good' ? level : drive.spun ? 'good' : 'idle'));
+      node.title = level !== 'good' ? health(drive).label : drive.spun ? 'Active' : 'Spun down';
+      return node;
+    }
+
+    function sideItem(id, label, svg, extra, indent) {
+      const entry = el('button', 'cabin-fw-side-item' + (indent ? ' cabin-du-indent' : ''));
+      entry.type = 'button';
+      entry.dataset.id = id;
+      const icon = el('span', 'cabin-fw-side-icon');
+      icon.innerHTML = svg;
+      entry.append(icon, el('span', 'cabin-fw-side-label', label));
+      if (extra) entry.append(extra);
+      entry.classList.toggle('cabin-on', selected === id);
+      entry.setAttribute('aria-current', selected === id ? 'true' : 'false');
+      entry.addEventListener('click', function () { select(id); });
+      return entry;
+    }
+
+    function iconFor(drive) {
+      if (drive.group === 'pools' && !drive.member && drive.members.length) return SVG.pool;
+      if (/^parity/.test(drive.id)) return SVG.parity;
+      return SVG[drive.kind] || SVG.hdd;
+    }
+
+    function drawSide() {
+      side.textContent = '';
+      side.append(sideItem('overview', 'Overview', SVG.overview));
+      Object.keys(GROUPS).forEach(function (group) {
+        const list = data.drives.filter(function (drive) { return drive.group === group; });
+        if (!list.length) return;
+        side.append(el('div', 'cabin-fw-side-label-group', GROUPS[group]));
+        list.forEach(function (drive) {
+          const item = sideItem(drive.id, drive.name, iconFor(drive), dot(drive), drive.member);
+          item.addEventListener('contextmenu', function (event) {
+            event.preventDefault();
+            showMenu(event.clientX, event.clientY, menuFor(drive, select));
+          });
+          side.append(item);
+        });
+      });
+    }
+
+    function badge(drive) {
+      const h = health(drive);
+      const node = el('span', 'cabin-du-badge cabin-du-' + h.level, h.label);
+      if (h.reasons.length) node.title = h.reasons.join('\n');
+      return node;
+    }
+
+    function volumes() {
+      // Things with a filesystem of their own: array disks, pools, boot.
+      return data.drives.filter(function (drive) { return drive.used && drive.size && !drive.member; });
+    }
+
+    const COLOURS = ['#3b82f6', '#a855f7', '#f59e0b', '#10b981', '#ec4899', '#06b6d4', '#ef4444', '#84cc16'];
+
+    function storageBar(list, legend) {
+      const total = list.reduce(function (sum, drive) { return sum + bytes(drive.size); }, 0);
+      const usedTotal = list.reduce(function (sum, drive) { return sum + bytes(drive.used.text); }, 0);
+      const box = el('div', 'cabin-du-storage');
+      const head = el('div', 'cabin-du-storage-head');
+      head.append(el('b', '', nicely(usedTotal) + ' used'), el('span', '', 'of ' + nicely(total) + ' · ' + nicely(total - usedTotal) + ' free'));
+      const track = el('div', 'cabin-du-track');
+      track.setAttribute('role', 'img');
+      track.setAttribute('aria-label', list.map(function (drive) { return drive.name + ' ' + drive.used.text + ' used'; }).join(', '));
+      const keys = el('div', 'cabin-du-keys');
+      list.forEach(function (drive, index) {
+        const share = total ? bytes(drive.used.text) / total * 100 : 0;
+        const colour = COLOURS[index % COLOURS.length];
+        const part = el('span');
+        part.style.width = Math.max(share, share > 0 ? 0.6 : 0) + '%';
+        part.style.background = colour;
+        part.title = drive.name + ': ' + drive.used.text + ' used of ' + drive.size;
+        track.append(part);
+        if (legend) {
+          const key = el('button', 'cabin-du-key');
+          key.type = 'button';
+          key.innerHTML = '<i style="background:' + colour + '"></i>';
+          key.append(el('span', '', drive.name), el('small', '', drive.used.text));
+          key.addEventListener('click', function () { select(drive.id); });
+          keys.append(key);
+        }
+      });
+      box.append(head, track);
+      if (legend) box.append(keys);
+      return box;
+    }
+
+    function usageBar(drive) {
+      const box = el('div', 'cabin-du-storage');
+      const head = el('div', 'cabin-du-storage-head');
+      head.append(el('b', '', drive.used.text + ' used'), el('span', '', 'of ' + drive.size + ' · ' + (drive.free ? drive.free.text : '') + ' free'));
+      const track = el('div', 'cabin-du-track');
+      const part = el('span');
+      part.style.width = drive.used.pct + '%';
+      part.className = drive.used.pct >= 90 ? 'cabin-du-full' : drive.used.pct >= 75 ? 'cabin-du-high' : '';
+      track.append(part);
+      box.append(head, track);
+      return box;
+    }
+
+    function overview(query) {
+      const head = el('div', 'cabin-du-head');
+      const icon = el('span', 'cabin-du-big');
+      icon.innerHTML = SVG.overview;
+      const title = el('div', 'cabin-du-title');
+      const state = arrayState();
+      title.append(el('b', '', 'All drives'), el('span', '', [state.label ? 'Array ' + state.label.toLowerCase() : '', state.parity].filter(Boolean).join(' · ')));
+      head.append(icon, title);
+      if (!state.started) {
+        const startButton = el('button', 'cabin-du-primary', 'Start array…');
+        startButton.type = 'button';
+        startButton.addEventListener('click', openSheet);
+        head.append(startButton);
+      }
+      main.append(head);
+
+      const vols = volumes().filter(function (drive) { return drive.group !== 'boot'; });
+      if (vols.length) main.append(storageBar(vols, true));
+
+      const list = el('div', 'cabin-du-rows');
+      list.setAttribute('role', 'list');
+      const shown = data.drives.filter(function (drive) {
+        return !query || (drive.name + ' ' + drive.model + ' ' + drive.dev + ' ' + drive.fs).toLowerCase().includes(query);
+      });
+      shown.forEach(function (drive) {
+        const row = el('button', 'cabin-du-row' + (drive.member ? ' cabin-du-indent' : ''));
+        row.type = 'button';
+        row.setAttribute('role', 'listitem');
+        const art = el('span', 'cabin-du-row-icon');
+        art.innerHTML = iconFor(drive);
+        const text = el('span', 'cabin-du-row-text');
+        text.append(el('b', '', drive.name), el('small', '', [drive.model, drive.capacity, drive.dev].filter(Boolean).join(' · ')));
+        const use = el('span', 'cabin-du-row-use');
+        if (drive.used) {
+          const track = el('span', 'cabin-du-track cabin-du-track-small');
+          const part = el('span');
+          part.style.width = drive.used.pct + '%';
+          part.className = drive.used.pct >= 90 ? 'cabin-du-full' : drive.used.pct >= 75 ? 'cabin-du-high' : '';
+          track.append(part);
+          use.append(track, el('small', '', drive.used.text + ' / ' + drive.size));
+        } else if (drive.member) {
+          use.append(el('small', '', 'Member of ' + (find(drive.pool) || {}).name));
+        }
+        const temp = el('span', 'cabin-du-temp cabin-du-t-' + (drive.tempLevel || 'ok'), drive.spun ? drive.tempText : 'Standby');
+        const io = graph(drive.id, false);
+        io.dataset.live = drive.id;
+        row.append(art, text, use, io, temp, badge(drive));
+        row.addEventListener('click', function () { select(drive.id); });
+        row.addEventListener('contextmenu', function (event) {
+          event.preventDefault();
+          showMenu(event.clientX, event.clientY, menuFor(drive, select));
+        });
+        list.append(row);
+      });
+      if (!shown.length) list.append(el('p', 'cabin-dk-empty', 'No drives match.'));
+      main.append(list);
+    }
+
+    function detail(drive) {
+      const h = health(drive);
+      const head = el('div', 'cabin-du-head');
+      const icon = el('span', 'cabin-du-big');
+      icon.innerHTML = iconFor(drive);
+      const title = el('div', 'cabin-du-title');
+      const pool = drive.member ? find(drive.pool) : null;
+      title.append(el('b', '', drive.name), el('span', '', [drive.model, drive.capacity, drive.fs || (pool ? 'in ' + pool.name : ''), drive.spun ? drive.tempText : 'spun down'].filter(Boolean).join(' · ')));
+      head.append(icon, title, badge(drive));
+      main.append(head);
+
+      if (h.reasons.length) {
+        const note = el('div', 'cabin-du-note cabin-du-' + h.level);
+        note.append(el('b', '', h.level === 'bad' ? 'This drive needs attention' : 'Worth a look'));
+        h.reasons.forEach(function (reason) { note.append(el('span', '', reason)); });
+        main.append(note);
+      }
+
+      const target = drive.used ? drive : pool && pool.used ? pool : null;
+      if (target) main.append(usageBar(target));
+
+      const actions = el('div', 'cabin-fi-actions cabin-du-actions');
+      if (drive.canSpin) {
+        const spinButton = el('button', '', drive.spun ? 'Spin down' : 'Spin up');
+        spinButton.type = 'button';
+        spinButton.addEventListener('click', function () { spin(drive, !drive.spun); });
+        actions.append(spinButton);
+      }
+      if (drive.browse) {
+        const browse = el('a', '', 'Browse');
+        browse.href = drive.browse;
+        actions.append(browse);
+      }
+      if (drive.log) {
+        const log = el('button', '', 'Log');
+        log.type = 'button';
+        log.addEventListener('click', function () { openLog(drive); });
+        actions.append(log);
+      }
+      const open = el('a', 'cabin-fi-primary', drive.href.indexOf('Flash') > -1 ? 'Flash & backup' : 'SMART, scrub & settings');
+      open.href = drive.href;
+      actions.append(open);
+      main.append(actions);
+
+      const activity = el('div', 'cabin-du-activity');
+      const labels = el('div', 'cabin-du-activity-labels');
+      const r = el('span', 'cabin-du-r-key', 'Read ' + drive.reads);
+      const w = el('span', 'cabin-du-w-key', 'Write ' + drive.writes);
+      r.dataset.liveRead = drive.id;
+      w.dataset.liveWrite = drive.id;
+      labels.append(el('b', '', 'Activity'), r, w);
+      const big = graph(drive.id, true);
+      big.dataset.live = drive.id;
+      big.dataset.wide = '1';
+      activity.append(labels, big);
+      main.append(activity);
+
+      const facts = el('dl', 'cabin-du-facts');
+      const fact = function (label, value, warn) {
+        if (value === '' || value === null || value === undefined) return;
+        const box = el('div', warn ? 'cabin-du-warn-fact' : '');
+        box.append(el('dt', '', label), el('dd', '', String(value)));
+        facts.append(box);
+      };
+      fact('Status', drive.stateText || (drive.spun ? 'Active' : 'Spun down'));
+      fact('Device', drive.dev);
+      fact('Errors', drive.errors, drive.errors > 0);
+      fact('File system', drive.fs);
+      fact('Size', drive.size || drive.capacity);
+      if (drive.members.length) fact('Members', [drive.name].concat(drive.members.map(function (id) { return (find(id) || {}).name; })).join(', '));
+      if (data.summaries[drive.id]) fact('Layout', data.summaries[drive.id]);
+      smartFacts(drive).forEach(function (item) { fact(item.label, item.value, item.warn); });
+      if (!smart[drive.id] && drive.kind !== 'usb') fact('SMART', drive.spun ? 'Loading…' : 'Shown when the drive is spinning');
+      main.append(facts);
+    }
+
+    /** Only the read/write figures and graphs change between most updates. */
+    function patchLive() {
+      main.querySelectorAll('[data-live]').forEach(function (node) {
+        const fresh = graph(node.dataset.live, !!node.dataset.wide);
+        node.innerHTML = fresh.innerHTML;
+      });
+      main.querySelectorAll('[data-live-read]').forEach(function (node) {
+        const drive = find(node.dataset.liveRead);
+        if (drive) node.textContent = 'Read ' + drive.reads;
+      });
+      main.querySelectorAll('[data-live-write]').forEach(function (node) {
+        const drive = find(node.dataset.liveWrite);
+        if (drive) node.textContent = 'Write ' + drive.writes;
+      });
+    }
+
+    function shape() {
+      const state = arrayState();
+      return JSON.stringify([state, data.drives.map(function (drive) {
+        return [drive.id, drive.colour, drive.spun, drive.tempText, drive.errors, drive.used && drive.used.text, drive.fs, health(drive).level, !!smart[drive.id]];
+      })]);
+    }
+
+    function draw(force) {
+      const now = shape();
+      if (!force && now === lastShape) { patchLive(); return; }
+      lastShape = now;
+      const scroll = main.scrollTop;
+      if (selected !== 'overview' && !find(selected)) selected = 'overview';
+      drawSide();
+      main.textContent = '';
+      const query = search.value.trim().toLowerCase();
+      if (selected === 'overview' || query) overview(query);
+      else detail(find(selected));
+      main.scrollTop = scroll;
+
+      const state = arrayState();
+      status.textContent = state.label ? 'Array ' + state.label.toLowerCase() : '';
+      status.className = 'cabin-du-state ' + (state.started ? 'cabin-du-good' : 'cabin-du-warn');
+      check.hidden = !document.querySelector('form[name="arrayOps"] input[name="cmdCheck"]');
+      mover.hidden = !document.getElementById('mover-button');
+      const warn = data.drives.filter(function (drive) { return health(drive).level !== 'good'; }).length;
+      count.textContent = data.drives.length + ' drive' + (data.drives.length === 1 ? '' : 's') + (warn ? ' · ' + warn + ' need' + (warn === 1 ? 's' : '') + ' a look' : ' · all healthy');
+    }
+
+    function refresh() {
+      adoptOps();
+      data = read();
+      sample(data.drives);
+      data.drives.forEach(function (drive) { loadSmart(drive, function () { draw(); }); });
+      draw();
+    }
+
+    search.addEventListener('input', function () { draw(true); });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === '/' && !/^(input|textarea|select)$/i.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) {
+        event.preventDefault();
+        search.focus();
+      }
+    });
+
+    // Unraid rewrites the table bodies on every live update.
+    let pending = 0;
+    const observer = new MutationObserver(function () {
+      if (pending) return;
+      pending = setTimeout(function () { pending = 0; refresh(); }, 250);
+    });
+    tables.forEach(function (table) { observer.observe(table, { childList: true, subtree: true, characterData: true }); });
+    adoptOps();
+    if (!document.querySelector('.cabin-du-sheet-body .tp-ops')) {
+      // Cabin builds the cards a moment later; pick them up when it does.
+      let waits = 0;
+      const wait = setInterval(function () { adoptOps(); if (++waits > 40 || document.querySelector('.cabin-du-sheet-body .tp-ops')) clearInterval(wait); }, 150);
+    }
+    observer.observe(sheetBody, { childList: true, subtree: true });
+    // Keep the graphs moving when nothing changes.
+    setInterval(function () { if (!document.hidden) { sample(data.drives); patchLive(); } }, 3000);
+
+    refresh();
+    draw(true);
+  }
+
+  function boot() {
+    start();
+    if (!document.querySelector('.cabin-du')) {
+      // The tables can arrive a moment after the page.
+      let tries = 0;
+      const timer = setInterval(function () {
+        tries++;
+        start();
+        if (document.querySelector('.cabin-du') || tries > 40) clearInterval(timer);
+      }, 150);
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
 })();
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-docker.js <<'CABIN_PLUGIN_EOF'
@@ -20402,6 +21293,610 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
         }
     }
 }
+
+/* ==========================================================================
+   Main: the Disk Utility window (scripts/cabin-disks.js), built on the Finder window above.
+   ========================================================================== */
+:root:is(.Theme--black, .Theme--white) {
+    & .cabin-du {
+        --du-good: #30a46c;
+        --du-warn: var(--tp-warn-text, #e79d13);
+        --du-bad: #e5484d;
+        --du-read: #3b82f6;
+        --du-write: #f59e0b;
+        position: relative;
+    }
+
+    &.cabin-du-page #displaybox > p:empty {
+        display: none;
+    }
+
+    & .cabin-du-state {
+        margin-left: 0.6rem;
+        padding: 0.25rem 0.9rem;
+        border-radius: 999px;
+        font: 600 1.15rem/1.4 var(--tp-font-body);
+    }
+
+    & .cabin-du-state:empty {
+        display: none;
+    }
+
+    & .cabin-du-state.cabin-du-good {
+        color: var(--du-good);
+        background: color-mix(in srgb, var(--du-good) 14%, transparent);
+    }
+
+    & .cabin-du-state.cabin-du-warn {
+        color: var(--du-warn);
+        background: color-mix(in srgb, var(--du-warn) 16%, transparent);
+    }
+
+    & .cabin-du-array-button {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        gap: 0.6rem;
+        height: 3.4rem;
+        margin: 0;
+        padding: 0 1.3rem;
+        border: 0;
+        border-radius: 999px;
+        color: var(--tp-text);
+        background: color-mix(in srgb, var(--tp-text) 7%, transparent);
+        box-shadow: none;
+        font: 600 1.3rem/1 var(--tp-font-body);
+        cursor: pointer;
+    }
+
+    & .cabin-du-array-button:hover {
+        background: color-mix(in srgb, var(--tp-text) 12%, transparent);
+    }
+
+    & .cabin-du-array-button svg {
+        width: 1.6rem;
+        height: 1.6rem;
+    }
+
+    & .cabin-du .cabin-dk-tools button[hidden] {
+        display: none;
+    }
+
+    & .cabin-du-indent {
+        padding-left: 2.6rem !important;
+    }
+
+    & .cabin-du-dot {
+        flex: none;
+        width: 0.8rem;
+        height: 0.8rem;
+        border-radius: 50%;
+        background: var(--du-good);
+    }
+
+    & .cabin-du-dot.cabin-du-idle {
+        background: color-mix(in srgb, var(--tp-muted) 60%, transparent);
+    }
+
+    & .cabin-du-dot.cabin-du-warn {
+        background: var(--du-warn);
+    }
+
+    & .cabin-du-dot.cabin-du-bad {
+        background: var(--du-bad);
+    }
+
+    & .cabin-du-main {
+        display: flex;
+        flex-direction: column;
+        gap: 1.6rem;
+        padding: 2rem 2.2rem 2.6rem;
+    }
+
+    & .cabin-du-head {
+        display: flex;
+        align-items: center;
+        gap: 1.4rem;
+    }
+
+    & .cabin-du-big {
+        display: grid;
+        flex: none;
+        place-items: center;
+        width: 5.6rem;
+        height: 5.6rem;
+        border-radius: 14px;
+        color: #fff;
+        background: linear-gradient(160deg, #9aa3b2, #5d6676);
+        box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 2px 6px rgb(0 0 0 / 0.18);
+    }
+
+    & .cabin-du-big svg {
+        width: 3.2rem;
+        height: 3.2rem;
+    }
+
+    & :is(.cabin-du-big, .cabin-du-row-icon) svg {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    & .cabin-du-title {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        gap: 0.3rem;
+        min-width: 0;
+    }
+
+    & .cabin-du-title b {
+        font: 600 2rem/1.2 var(--tp-font-heading);
+    }
+
+    & .cabin-du-title span {
+        overflow: hidden;
+        color: var(--tp-muted);
+        font-size: 1.3rem;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    & .cabin-du-badge {
+        flex: none;
+        padding: 0.35rem 1rem;
+        border-radius: 999px;
+        font: 600 1.15rem/1.3 var(--tp-font-body);
+        white-space: nowrap;
+    }
+
+    & .cabin-du-badge.cabin-du-good {
+        color: var(--du-good);
+        background: color-mix(in srgb, var(--du-good) 14%, transparent);
+    }
+
+    & .cabin-du-badge.cabin-du-warn {
+        color: var(--du-warn);
+        background: color-mix(in srgb, var(--du-warn) 16%, transparent);
+    }
+
+    & .cabin-du-badge.cabin-du-bad {
+        color: #fff;
+        background: var(--du-bad);
+    }
+
+    & .cabin-du-primary,
+    & .cabin-du-done {
+        flex: none;
+        height: 3.4rem;
+        margin: 0;
+        padding: 0 1.6rem;
+        border: 0;
+        border-radius: 10px;
+        color: var(--tp-primary-text);
+        background: var(--tp-primary);
+        font: 600 1.3rem/1 var(--tp-font-body);
+        cursor: pointer;
+    }
+
+    & .cabin-du-note {
+        display: flex;
+        flex-direction: column;
+        gap: 0.3rem;
+        padding: 1.1rem 1.4rem;
+        border: 1px solid color-mix(in srgb, var(--du-warn) 35%, transparent);
+        border-radius: 12px;
+        background: color-mix(in srgb, var(--du-warn) 9%, transparent);
+        font-size: 1.3rem;
+    }
+
+    & .cabin-du-note.cabin-du-bad {
+        border-color: color-mix(in srgb, var(--du-bad) 40%, transparent);
+        background: color-mix(in srgb, var(--du-bad) 10%, transparent);
+    }
+
+    /* Storage bars, like About This Mac → Storage. */
+    & .cabin-du-storage {
+        display: flex;
+        flex-direction: column;
+        gap: 0.8rem;
+    }
+
+    & .cabin-du-storage-head {
+        display: flex;
+        align-items: baseline;
+        gap: 0.8rem;
+        font-size: 1.35rem;
+    }
+
+    & .cabin-du-storage-head span {
+        color: var(--tp-muted);
+    }
+
+    & .cabin-du-track {
+        display: flex;
+        height: 2rem;
+        overflow: hidden;
+        border-radius: 6px;
+        background: color-mix(in srgb, var(--tp-text) 9%, transparent);
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tp-text) 6%, transparent);
+    }
+
+    & .cabin-du-track > span {
+        flex: none;
+        height: 100%;
+        background: var(--du-read);
+        transition: width 0.4s ease;
+    }
+
+    & .cabin-du-track > span + span {
+        box-shadow: inset 1px 0 0 rgb(255 255 255 / 0.35);
+    }
+
+    & .cabin-du-track > span.cabin-du-high {
+        background: var(--du-warn);
+    }
+
+    & .cabin-du-track > span.cabin-du-full {
+        background: var(--du-bad);
+    }
+
+    & .cabin-du-track-small {
+        width: 100%;
+        height: 0.6rem;
+        border-radius: 999px;
+    }
+
+    & .cabin-du-keys {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem 1.4rem;
+    }
+
+    & .cabin-du-key {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.6rem;
+        height: auto;
+        margin: 0;
+        padding: 0.2rem 0.4rem;
+        border: 0;
+        border-radius: 6px;
+        color: var(--tp-text);
+        background: transparent;
+        box-shadow: none;
+        font: 500 1.25rem/1.3 var(--tp-font-body);
+        cursor: pointer;
+    }
+
+    & .cabin-du-key:hover {
+        background: color-mix(in srgb, var(--tp-text) 7%, transparent);
+    }
+
+    & .cabin-du-key i {
+        width: 1rem;
+        height: 1rem;
+        border-radius: 50%;
+    }
+
+    & .cabin-du-key small {
+        color: var(--tp-muted);
+        font-size: 1.15rem;
+    }
+
+    /* Overview rows. */
+    & .cabin-du-rows {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        border: 1px solid var(--tp-border);
+        border-radius: 12px;
+    }
+
+    & .cabin-du-row {
+        display: grid;
+        grid-template-columns: 3.2rem minmax(0, 1.6fr) minmax(0, 1fr) 6.4rem 7.6rem 8.2rem;
+        align-items: center;
+        gap: 1.2rem;
+        width: 100%;
+        height: auto;
+        margin: 0;
+        padding: 0.9rem 1.4rem;
+        border: 0;
+        border-radius: 0;
+        color: var(--tp-text);
+        background: transparent;
+        box-shadow: none;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    & .cabin-du-row + .cabin-du-row {
+        border-top: 1px solid var(--tp-border);
+    }
+
+    & .cabin-du-row:hover {
+        background: color-mix(in srgb, var(--tp-text) 4%, transparent);
+    }
+
+    & .cabin-du-row-icon {
+        display: grid;
+        place-items: center;
+        width: 3.2rem;
+        height: 3.2rem;
+        border-radius: 9px;
+        color: var(--tp-text);
+        background: color-mix(in srgb, var(--tp-text) 8%, transparent);
+    }
+
+    & .cabin-du-row-icon svg {
+        width: 2rem;
+        height: 2rem;
+    }
+
+    & :is(.cabin-du-row-text, .cabin-du-row-use) {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+        min-width: 0;
+    }
+
+    & .cabin-du-row-text b {
+        font: 600 1.4rem/1.2 var(--tp-font-body);
+    }
+
+    & :is(.cabin-du-row-text, .cabin-du-row-use) small {
+        overflow: hidden;
+        color: var(--tp-muted);
+        font-size: 1.15rem;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    & .cabin-du-temp {
+        justify-self: end;
+        color: var(--tp-muted);
+        font: 500 1.25rem/1 var(--tp-font-body);
+        font-variant-numeric: tabular-nums;
+    }
+
+    & .cabin-du-temp.cabin-du-t-warm {
+        color: var(--du-warn);
+    }
+
+    & .cabin-du-temp.cabin-du-t-hot {
+        color: var(--du-bad);
+    }
+
+    & .cabin-du-row .cabin-du-badge {
+        justify-self: end;
+    }
+
+    /* Activity graphs. */
+    & .cabin-du-graph-box {
+        display: block;
+        width: 6.4rem;
+        height: 1.8rem;
+    }
+
+    & .cabin-du-graph-wide {
+        width: 100%;
+        height: 7rem;
+    }
+
+    & .cabin-du-graph {
+        display: block;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+    }
+
+    & .cabin-du-graph polyline {
+        fill: none;
+        stroke-width: 1.6;
+        stroke-linejoin: round;
+        vector-effect: non-scaling-stroke;
+    }
+
+    & .cabin-du-graph .cabin-du-r {
+        stroke: var(--du-read);
+    }
+
+    & .cabin-du-graph .cabin-du-w {
+        stroke: var(--du-write);
+    }
+
+    & .cabin-du-activity {
+        display: flex;
+        flex-direction: column;
+        gap: 0.8rem;
+        padding: 1.2rem 1.4rem;
+        border: 1px solid var(--tp-border);
+        border-radius: 12px;
+        background: color-mix(in srgb, var(--tp-subtle) 40%, transparent);
+    }
+
+    & .cabin-du-activity-labels {
+        display: flex;
+        align-items: center;
+        gap: 1.6rem;
+        font-size: 1.25rem;
+    }
+
+    & .cabin-du-activity-labels b {
+        flex: 1;
+        font-size: 1.35rem;
+    }
+
+    & :is(.cabin-du-r-key, .cabin-du-w-key) {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        color: var(--tp-muted);
+        font-variant-numeric: tabular-nums;
+    }
+
+    & :is(.cabin-du-r-key, .cabin-du-w-key)::before {
+        content: "";
+        width: 1rem;
+        height: 0.3rem;
+        border-radius: 2px;
+        background: var(--du-read);
+    }
+
+    & .cabin-du-w-key::before {
+        background: var(--du-write);
+    }
+
+    & .cabin-du-actions {
+        flex-wrap: wrap;
+    }
+
+    /* Facts, two columns like Disk Utility's info grid. */
+    & .cabin-du-facts {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        margin: 0;
+        overflow: hidden;
+        border: 1px solid var(--tp-border);
+        border-radius: 12px;
+    }
+
+    & .cabin-du-facts > div {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.9rem 1.4rem;
+        border-bottom: 1px solid var(--tp-border);
+        font-size: 1.3rem;
+    }
+
+    & .cabin-du-facts > div:nth-child(odd) {
+        border-right: 1px solid var(--tp-border);
+    }
+
+    & .cabin-du-facts dt {
+        color: var(--tp-muted);
+        font-weight: 500;
+    }
+
+    & .cabin-du-facts dd {
+        margin: 0;
+        overflow: hidden;
+        text-align: right;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    & .cabin-du-facts .cabin-du-warn-fact dd {
+        color: var(--du-warn);
+        font-weight: 600;
+    }
+
+    /* The Array sheet slides down from the toolbar, like a macOS sheet. */
+    & .cabin-du-sheet {
+        position: absolute;
+        inset: 0;
+        z-index: 20;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+
+    & .cabin-du-sheet[hidden] {
+        display: none;
+    }
+
+    & .cabin-du-scrim {
+        position: absolute;
+        inset: 0;
+        background: rgb(0 0 0 / 0.28);
+        opacity: 0;
+        transition: opacity 0.18s ease;
+    }
+
+    & .cabin-du-sheet-head,
+    & .cabin-du-sheet-body {
+        position: relative;
+        width: min(96rem, calc(100% - 3rem));
+        background: var(--tp-elevated);
+        transform: translateY(-1.6rem);
+        opacity: 0;
+        transition: transform 0.18s ease, opacity 0.18s ease;
+    }
+
+    & .cabin-du-sheet-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 5.6rem;
+        padding: 1.2rem 1.6rem;
+        border: 1px solid var(--tp-border);
+        border-bottom: 0;
+        border-radius: 14px 14px 0 0;
+        font: 600 1.6rem/1.2 var(--tp-font-heading);
+    }
+
+    & .cabin-du-sheet-body {
+        max-height: calc(100% - 12rem);
+        padding: 0 1.6rem 1.6rem;
+        overflow: auto;
+        border: 1px solid var(--tp-border);
+        border-top: 0;
+        border-radius: 0 0 14px 14px;
+        box-shadow: 0 18px 50px rgb(0 0 0 / 0.3);
+    }
+
+    & .cabin-du-sheet-body .tp-ops {
+        margin: 0;
+    }
+
+    & .cabin-du-sheet-open :is(.cabin-du-sheet-head, .cabin-du-sheet-body) {
+        transform: none;
+        opacity: 1;
+    }
+
+    & .cabin-du-sheet-open .cabin-du-scrim {
+        opacity: 1;
+    }
+
+    &.cabin-motion-none .cabin-du :is(.cabin-du-sheet-head, .cabin-du-sheet-body, .cabin-du-scrim, .cabin-du-track > span) {
+        transition: none;
+    }
+
+    @media (max-width: 860px) {
+        & .cabin-du-row {
+            grid-template-columns: 3.2rem minmax(0, 1fr) auto;
+        }
+
+        & .cabin-du-row :is(.cabin-du-row-use, .cabin-du-graph-box, .cabin-du-temp) {
+            display: none;
+        }
+
+        & .cabin-du-facts {
+            grid-template-columns: 1fr;
+        }
+
+        & .cabin-du-facts > div:nth-child(odd) {
+            border-right: 0;
+        }
+
+        & .cabin-du .cabin-dk-tools {
+            order: 5;
+        }
+
+        & .cabin-du-main {
+            padding: 1.4rem 1rem 2rem;
+        }
+    }
+}
+
+:root:is(.Theme--black, .Theme--white) .cabin-du:has(.cabin-du-sheet:not([hidden])) {
+    min-height: 64rem;
+}
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/styles/enhance.css <<'CABIN_PLUGIN_EOF'
 /* Elements added by scripts/enhance.js. Falls back to Unraid's own variables when the
@@ -33621,7 +35116,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.18.0706 is installed."
+echo "Cabin 2026.12.28.0226 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
