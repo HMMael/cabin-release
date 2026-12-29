@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.29.0638"
+        version="2026.12.29.1242"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,12 +11,13 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.29.0638
+###2026.12.29.1242
+- New background, **Space (live)** (Settings → Cabin → Background): a scene drawn live behind every page — a calm black hole, a quasar with its jets, the Milky Way turning, an aurora over a lake, a nebula, a total solar eclipse, a ringed planet, or drifting through the stars, or a different one each day. Slow or faster motion or a still picture; phones and tablets get a still picture unless you choose otherwise; the Dimming slider works for it too. It pauses when the tab is hidden and slows down when the window isn't in front.
+- Login page: new **Black hole (live)** background — a real-time black hole that follows your mouse, pulls the sign-in card in and drops you through on login, and throws you back out on logout. Any key or click skips it; reduced motion shows a still view.
 - Three more Mac windows (new defaults, each can be switched back in Settings → Cabin):
   - A user's page (Users → a user, Add User) like Users &amp; Groups: the user's picture and name on top, and General, Password and Share Access in a sidebar.
   - Add / Edit VM like the container editor: VMs › the VM in the toolbar with the XML / Form view switches, the VM's icon and name, and General, CPU &amp; Memory, Machine, Storage, Unraid Shares, Graphics, Sound, Network, USB &amp; PCI Devices and Advanced as cards with a sidebar that jumps to each.
   - Tools → System Log like the Mac's Console: All Messages, Errors, Warnings, System, Array and Login with their counts in a sidebar (each sets Unraid's own switches), a row per line with a coloured dot, the time and the process, Find, Lines, Refresh and Download in the toolbar, details with Copy for the line you click, and the list follows new lines unless you've scrolled up.
-- Login page: new **Black hole (live)** background — a real-time black hole that follows your mouse, pulls the sign-in card in and drops you through on login, and throws you back out on logout. Any key or click skips it; reduced motion shows a still view.
 - A disk's page (Main → Disk 1, Cache, Parity …, and the flash drive) is a Mac Get Info window (new default), the companion of the Disk Utility window: Main › the disk in the toolbar, its icon, name, model, size and file system on top, and a sidebar with Disk (Settings, Device Status, Balance, Scrub, Check Filesystem) and SMART (SMART Settings, Self-Test, Attributes, Capabilities, Identity); the flash drive's has Flash Drive, SMB and Boot Menu. Settings are rounded lists; tables and logs sit in rounded frames. Every field and button is Unraid's own. Settings → Cabin → Disk pages goes back to Unraid's page.
 - Fixed: the container editor's header showed "Container" and no icon for some containers (UptimeKuma), because Unraid fills the form in a moment after the page loads. The header now follows the name, icon and repository fields as they fill in or change, and uses the icon Unraid keeps for the container when the template has none or it won't load.
 - Add / Edit Container is a Mac settings window (new default): Docker › the container's name in the toolbar with the Basic / Advanced switch, the app's icon, name and repository on top, General, Network, Ports, Paths &amp; Variables, More settings and Resources as rounded cards, a sidebar that jumps to each section and follows the scroll, and Apply / Done on a bar that stays at the bottom. The form, its Edit / Remove dialogs, Show more settings and saving are Unraid's own. Settings → Cabin → Container editor goes back to Unraid's page.
@@ -130,10 +131,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.29.0638" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.29.1242" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.29.0638" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.29.1242" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -161,6 +162,7 @@ if (($cabin['dark_style'] ?? 'dark') == 'oled') $cabinClasses[] = 'cabin-oled';
 $cabinBackground = (string) ($cabin['bg'] ?? 'theme');
 if ($cabinBackground == 'color') $cabinClasses[] = 'cabin-bg-color';
 if ($cabinBackground == 'photo') $cabinClasses[] = 'cabin-bg-photo';
+if ($cabinBackground == 'space') $cabinClasses[] = 'cabin-bg-space';
 if (($cabin['switch_color'] ?? 'green') === 'accent') $cabinClasses[] = 'cabin-switch-accent';
 $cabinClasses[] = 'cabin-ct-' . (in_array($cabin['docker_icon'] ?? 'medium', ['small', 'medium', 'large'], true) ? ($cabin['docker_icon'] ?? 'medium') : 'medium');
 if (($cabin['docker_density'] ?? 'comfortable') === 'dense') $cabinClasses[] = 'cabin-ct-dense';
@@ -226,6 +228,12 @@ if (isset($themeHelper) && method_exists($themeHelper, 'isTopNavTheme') && !$the
 <script defer src="<?php autov('/plugins/Cabin/scripts/cabin-browse.js') ?>"></script>
 <?php endif; ?>
 <?php $cabinPath = (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH); ?>
+<?php if ($cabinBackground == 'space'):
+    $cabinScene = in_array($cabin['space_scene'] ?? 'blackhole', ['blackhole', 'quasar', 'milkyway', 'aurora', 'nebula', 'eclipse', 'planet', 'drift', 'daily'], true) ? $cabin['space_scene'] : 'blackhole';
+    $cabinSpaceMotion = in_array($cabin['space_motion'] ?? 'slow', ['slow', 'normal', 'still'], true) ? $cabin['space_motion'] : 'slow';
+    $cabinSpaceMobile = ($cabin['space_mobile'] ?? 'still') === 'animated' ? 'animated' : 'still'; ?>
+<script defer src="<?php autov('/plugins/Cabin/scripts/cabin-space.js') ?>" data-scene="<?= $cabinScene ?>" data-motion="<?= $cabinSpaceMotion ?>" data-mobile="<?= $cabinSpaceMobile ?>"></script>
+<?php endif; ?>
 <?php if (($cabin['user_view'] ?? 'mac') === 'mac' && preg_match('#^/Users/(UserEdit|UserAdd)/?$#', $cabinPath)): ?>
 <script defer src="<?php autov('/plugins/Cabin/scripts/cabin-user.js') ?>"></script>
 <?php endif; ?>
@@ -315,6 +323,13 @@ if ($cabinBackground == 'color' && function_exists('cabin_accent_hex') && ($cabi
     $cabinDim = max(0, min(90, (int) ($cabin['bg_dim'] ?? 40)));
     $cabinBgRules = ":root.cabin-bg-photo { --background-color: transparent; --footer-background-color: transparent; background: linear-gradient(color-mix(in srgb, var(--tp-bg) {$cabinDim}%, transparent), color-mix(in srgb, var(--tp-bg) {$cabinDim}%, transparent)), url('$cabinBgUrl') center / cover no-repeat fixed, var(--tp-bg); }\n"
         . ":root.cabin-bg-photo body { background: transparent !important; }";
+} elseif ($cabinBackground == 'space') {
+    // Space: a live scene (scripts/cabin-space.js) on a canvas behind the page, with the dimming over it.
+    $cabinDim = max(0, min(90, (int) ($cabin['bg_dim'] ?? 40)));
+    $cabinBgRules = ":root.cabin-bg-space { --background-color: transparent; --footer-background-color: transparent; background: radial-gradient(ellipse at 30% 25%, #1a1433, #05060c 70%) fixed, #05060c; }\n"
+        . ":root.cabin-bg-space body { background: transparent !important; }\n"
+        . ".cabin-space, .cabin-space-dim { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; display: block; }\n"
+        . ".cabin-space-dim { background: color-mix(in srgb, var(--tp-bg) {$cabinDim}%, transparent); }";
 }
 ?>
 <?php if ($cabinBgRules !== ''): ?>
@@ -552,7 +567,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(in_array($cabin['docker_view'] ?? 'icons', ['icons', 'full', 'compact'], true) ? ($cabin['docker_view'] ?? 'icons') : 'icons') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.29.0638', -4) === '-dev'): ?>
+<?php if (substr('2026.12.29.1242', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -574,7 +589,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.29.0638: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.29.1242: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -756,6 +771,7 @@ _(Background)_:
   <?=mk_option($cabin['bg'] ?? 'theme', "theme", _("Theme (white or dark)"))?>
   <?=mk_option($cabin['bg'] ?? 'theme', "color", _("Colour of my own (Light mode)"))?>
   <?=mk_option($cabin['bg'] ?? 'theme', "photo", _("Photo"))?>
+  <?=mk_option($cabin['bg'] ?? 'theme', "space", _("Space (live)"))?>
   </select>
 
 <div class="cabin-row" data-for="cabin-bg" data-when="color" markdown="1">
@@ -772,10 +788,46 @@ _(Background photo)_:
 > A JPEG, PNG or WebP photo, shrunk to 2560 pixels and saved on the flash drive. It shows behind every page; cards stay
 > solid on top of it.
 
-_(Photo dimming)_:
+</div>
+
+<div class="cabin-row" data-for="cabin-bg" data-when="space" markdown="1">
+_(Space scene)_:
+: <select name="space_scene">
+  <?=mk_option($cabin['space_scene'] ?? 'blackhole', "blackhole", _("Black hole"))?>
+  <?=mk_option($cabin['space_scene'] ?? 'blackhole', "quasar", _("Quasar"))?>
+  <?=mk_option($cabin['space_scene'] ?? 'blackhole', "milkyway", _("Milky Way, turning"))?>
+  <?=mk_option($cabin['space_scene'] ?? 'blackhole', "aurora", _("Aurora"))?>
+  <?=mk_option($cabin['space_scene'] ?? 'blackhole', "nebula", _("Nebula"))?>
+  <?=mk_option($cabin['space_scene'] ?? 'blackhole', "eclipse", _("Solar eclipse"))?>
+  <?=mk_option($cabin['space_scene'] ?? 'blackhole', "planet", _("Ringed planet"))?>
+  <?=mk_option($cabin['space_scene'] ?? 'blackhole', "drift", _("Drifting through stars"))?>
+  <?=mk_option($cabin['space_scene'] ?? 'blackhole', "daily", _("A different one each day"))?>
+  </select>
+
+> Drawn live by your device's graphics card behind every page, slowly. It pauses when the tab is hidden,
+> slows down when the window isn't in front, and draws smaller if your device struggles.
+
+_(Space motion)_:
+: <select name="space_motion">
+  <?=mk_option($cabin['space_motion'] ?? 'slow', "slow", _("Slow"))?>
+  <?=mk_option($cabin['space_motion'] ?? 'slow', "normal", _("Faster"))?>
+  <?=mk_option($cabin['space_motion'] ?? 'slow', "still", _("Still picture"))?>
+  </select>
+
+_(On phones and tablets)_:
+: <select name="space_mobile">
+  <?=mk_option($cabin['space_mobile'] ?? 'still', "still", _("Still picture (saves battery)"))?>
+  <?=mk_option($cabin['space_mobile'] ?? 'still', "animated", _("Moving"))?>
+  </select>
+
+> "Reduce motion" on a device always gives the still picture.
+</div>
+
+<div class="cabin-row" data-for="cabin-bg" data-when="photo space" markdown="1">
+_(Dimming)_:
 : <input type="range" name="bg_dim" min="0" max="90" step="5" value="<?= (int) ($cabin['bg_dim'] ?? 40) ?>" oninput="this.nextElementSibling.textContent = this.value + '%'"><span class="cabin-range-value"><?= (int) ($cabin['bg_dim'] ?? 40) ?>%</span>
 
-> How much of the page colour lies over the photo, so text between the cards stays readable.
+> How much of the page colour lies over the photo or scene, so text between the cards stays readable.
 </div>
 
 _(Login page background)_:
@@ -837,7 +889,7 @@ _(Load pages ahead)_:
 function cabinRows() {
   document.querySelectorAll('.cabin-row').forEach(function (row) {
     var select = document.getElementById(row.dataset.for);
-    row.hidden = !select || select.value !== row.dataset.when;
+    row.hidden = !select || row.dataset.when.split(' ').indexOf(select.value) < 0;
   });
 }
 /** A colour picker and its code field follow each other; changes enable "Apply". */
@@ -1774,6 +1826,11 @@ CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/changelog.json <<'CABIN_PLUGIN_EOF'
 [
  {
+  "version": "2026.12.29.1242",
+  "date": "2026-12-29T07:42:50-05:00",
+  "notes": "- New background, **Space (live)** (Settings → Cabin → Background): a scene drawn live behind every page — a calm black hole, a quasar with its jets, the Milky Way turning, an aurora over a lake, a nebula, a total solar eclipse, a ringed planet, or drifting through the stars, or a different one each day. Slow or faster motion or a still picture; phones and tablets get a still picture unless you choose otherwise; the Dimming slider works for it too. It pauses when the tab is hidden and slows down when the window isn't in front."
+ },
+ {
   "version": "2026.12.29.0638",
   "date": "2026-12-29T01:38:05-05:00",
   "notes": "- Login page: new **Black hole (live)** background — a real-time black hole that follows your mouse, pulls the sign-in card in and drops you through on login, and throws you back out on logout. Any key or click skips it; reduced motion shows a still view."
@@ -2078,6 +2135,9 @@ dark_style="dark"
 bg="theme"
 bg_color=""
 bg_dim="40"
+space_scene="blackhole"
+space_motion="slow"
+space_mobile="still"
 login_bg="theme"
 login_color=""
 motion="subtle"
@@ -12268,6 +12328,517 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-shares.js <<'CABIN_PLUGIN_EO
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
+})();
+CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-space.js <<'CABIN_PLUGIN_EOF'
+/*
+ * Cabin: "Space" backgrounds for the webGUI. A scene drawn live by the browser's graphics card
+ * (WebGL) behind every page: a calm black hole, a quasar, the Milky Way turning, an aurora, a
+ * nebula, a solar eclipse, a ringed planet or a slow drift through the stars.
+ *
+ * Kept light, because it runs as long as a page is open:
+ *  - drawn at part of the screen's size and scaled up (it's soft anyway), smaller if frames get slow;
+ *  - at most 30 frames a second, 12 while the window isn't focused, none while the tab is hidden;
+ *  - "Still" (or the device's "Reduce motion") draws one frame and stops; phones and tablets get
+ *    a still frame unless set to animate;
+ *  - the scene's clock carries on from page to page (sessionStorage), so it doesn't jump back
+ *    each time a page loads.
+ * Without WebGL the page keeps a dark background. Nothing is loaded or sent anywhere.
+ */
+(function () {
+  'use strict';
+
+  const me = document.currentScript;
+  const cfg = {
+    scene: (me && me.dataset.scene) || 'blackhole',
+    motion: (me && me.dataset.motion) || 'slow',
+    mobile: (me && me.dataset.mobile) || 'still',
+  };
+
+  const SCENES = ['blackhole', 'quasar', 'milkyway', 'aurora', 'nebula', 'eclipse', 'planet', 'drift'];
+  if (cfg.scene === 'daily') {
+    const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+    cfg.scene = SCENES[day % SCENES.length];
+  }
+  if (SCENES.indexOf(cfg.scene) < 0) cfg.scene = 'blackhole';
+
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const handheld = window.matchMedia && window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 1100;
+  const still = cfg.motion === 'still' || reduce || (handheld && cfg.mobile !== 'animated');
+  const speed = cfg.motion === 'normal' ? 2 : 1;
+
+  // ---------------------------------------------------------------- shared shader code
+  const COMMON = `
+precision highp float;
+uniform vec2 uRes;
+uniform float uTime;
+float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float hash2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + 1.0), f.x), f.y);
+}
+float fbm(vec2 p) {
+  float s = 0.0, a = 0.5;
+  for (int i = 0; i < 5; i++) { s += a * noise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= 0.5; }
+  return s;
+}
+mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
+vec3 stars3(vec3 d) {
+  vec3 col = vec3(0.0);
+  for (int i = 0; i < 3; i++) {
+    float s = 90.0 + float(i) * 130.0;
+    vec3 q = d * s; vec3 c = floor(q); vec3 f = fract(q) - 0.5;
+    float h = hash3(c + float(i) * 7.0);
+    if (h > 0.982) {
+      float b = smoothstep(0.32, 0.0, length(f)) * (h - 0.982) * 55.0;
+      col += b * mix(vec3(1.0, 0.86, 0.72), vec3(0.72, 0.82, 1.0), hash3(c + 3.1));
+    }
+  }
+  return col;
+}
+vec3 stars2(vec2 uv) {
+  vec3 col = vec3(0.0);
+  for (int i = 0; i < 3; i++) {
+    float s = 26.0 + float(i) * 34.0;
+    vec2 q = uv * s + float(i) * 17.3; vec2 c = floor(q); vec2 f = fract(q) - 0.5;
+    float h = hash2(c);
+    if (h > 0.955) {
+      f -= (vec2(hash2(c + 3.7), hash2(c + 9.1)) - 0.5) * 0.6;
+      float tw = 0.75 + 0.25 * sin(uTime * (0.6 + h * 1.7) + h * 40.0);
+      float b = smoothstep(0.11, 0.0, length(f)) * (h - 0.955) * 26.0 * tw;
+      col += b * mix(vec3(1.0, 0.85, 0.7), vec3(0.7, 0.82, 1.0), hash2(c + 1.3));
+    }
+  }
+  return col;
+}
+vec3 finish(vec3 col) {
+  col = 1.0 - exp(-col * 1.4);
+  col = pow(col, vec3(0.92));
+  col += (hash2(gl_FragCoord.xy + fract(uTime)) - 0.5) / 255.0;
+  return col;
+}
+`;
+
+  // Ray tracer shared by the black hole and the quasar. The event horizon has radius 1; light
+  // follows a = -1.5 h² r / |r|⁵, which bends it as gravity does around a non-spinning black hole.
+  // The disk turns in rings, each ring at its own pace, so its pattern never smears out over time.
+  const HOLE = `
+vec3 disk(float r, float phi, float t) {
+  float x = clamp((r - 2.6) / 9.4, 0.0, 1.0);
+  float heat = pow(1.0 - x, 1.6);
+#ifdef QUASAR
+  vec3 c = mix(vec3(0.5, 0.22, 0.12), vec3(0.85, 0.92, 1.0), heat);
+#else
+  vec3 c = mix(vec3(0.42, 0.17, 0.05), vec3(1.0, 0.88, 0.66), heat);
+#endif
+  float ring = floor((r * 9.0 + 1.5708) / 6.2832);
+  float mid = (ring * 6.2832 + 1.5708) / 9.0;
+  float spin = phi + t * 1.3 / pow(max(mid, 2.6), 1.5);
+  float lanes = 0.62 + 0.38 * sin(r * 9.0 + sin(spin * 3.0) * 0.6) * (0.7 + 0.3 * sin(spin * 5.0 + r * 2.0));
+  float edge = smoothstep(2.55, 3.1, r) * smoothstep(12.0, 6.5, r);
+  return c * lanes * edge * (0.35 + 1.6 * heat);
+}
+vec3 hole(vec2 uv, float dist, float yaw, float pitch) {
+  vec3 ro = dist * vec3(sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch));
+  vec3 fw = normalize(-ro);
+  vec3 rt = normalize(cross(fw, vec3(0.0, 1.0, 0.0)));
+  vec3 up = cross(rt, fw);
+  vec3 rd = normalize(fw * 1.45 + uv.x * rt + uv.y * up);
+  vec3 p = ro; vec3 v = rd;
+  vec3 hv = cross(p, v); float h2 = dot(hv, hv);
+  vec3 col = vec3(0.0); float alpha = 0.0; bool lost = false;
+  for (int i = 0; i < STEPS; i++) {
+    float r2 = dot(p, p); float r = sqrt(r2);
+    if (r < 1.0) { lost = true; break; }
+    if (r > 70.0) break;
+    float dt = clamp(0.055 * r, 0.012, MAXSTEP);
+    vec3 a = -1.5 * h2 * p / (r2 * r2 * r);
+    v += a * dt;
+    vec3 np = p + v * dt;
+    if (p.y * np.y < 0.0) {
+      vec3 c = mix(p, np, p.y / (p.y - np.y));
+      float rc = length(c.xz);
+      if (rc > 2.55 && rc < 12.0) {
+        vec3 tang = normalize(vec3(-c.z, 0.0, c.x));
+        float beam = clamp(1.0 + 0.75 * dot(tang, normalize(v)), 0.22, 2.3);
+        float o = 0.9 * smoothstep(2.55, 3.3, rc) * smoothstep(12.0, 8.0, rc);
+        col += (1.0 - alpha) * o * disk(rc, atan(c.z, c.x), uTime) * beam;
+        alpha += (1.0 - alpha) * o;
+      }
+    }
+#ifdef QUASAR
+    float ay = abs(p.y);
+    if (ay > 1.2 && ay < 40.0) {
+      float w = 0.16 + 0.07 * ay;
+      float d2 = dot(p.xz, p.xz);
+      float j = exp(-d2 / (w * w)) * exp(-ay * 0.07) * smoothstep(1.2, 3.0, ay);
+      float flow = 0.45 + 0.55 * noise(vec2(ay * 0.9 - uTime * 1.6, atan(p.z, p.x) * 1.2));
+      col += (1.0 - alpha) * vec3(0.5, 0.72, 1.0) * j * flow * dt * 1.4;
+    }
+    col += (1.0 - alpha) * vec3(0.75, 0.85, 1.0) * 0.0026 * dt / max(r - 1.45, 0.04);
+#else
+    col += (1.0 - alpha) * vec3(1.0, 0.78, 0.52) * 0.0016 * dt / max(r - 1.45, 0.04);
+#endif
+    p = np;
+    if (alpha > 0.985) break;
+  }
+  if (!lost) col += (1.0 - alpha) * stars3(normalize(v));
+  return col;
+}
+`;
+
+  const MAIN = {
+    blackhole: `
+#define STEPS 200
+#define MAXSTEP 1.2
+${HOLE}
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
+  vec3 col = hole(uv, 24.0, uTime * 0.008, 0.09 + 0.03 * sin(uTime * 0.01));
+  gl_FragColor = vec4(finish(col), 1.0);
+}`,
+
+    quasar: `
+#define QUASAR
+#define STEPS 230
+#define MAXSTEP 0.55
+${HOLE}
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
+  vec3 col = hole(uv, 34.0, uTime * 0.006 + 0.6, 0.3);
+  gl_FragColor = vec4(finish(col), 1.0);
+}`,
+
+    // A barred spiral seen at a slant. The arms are a density wave, so the pattern turns as one.
+    milkyway: `
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
+  vec3 ro = vec3(0.0, 0.0, -4.4);
+  vec3 rd = normalize(vec3(uv, 1.55));
+  mat2 tx = rot(1.0);
+  ro.yz = tx * ro.yz; rd.yz = tx * rd.yz;
+  vec3 col = stars3(rd) * 0.9;
+  float t = -ro.y / rd.y;
+  if (t > 0.0) {
+    vec3 p = ro + rd * t;
+    vec2 q = rot(-uTime * 0.018) * p.xz;
+    float r = length(q);
+    float th = atan(q.y, q.x);
+    float lr = log(r + 0.06);
+    float wave = 2.0 * (th - lr * 2.1);
+    float clouds = fbm(q * 7.0);
+    float arm = pow(0.5 + 0.5 * cos(wave + (clouds - 0.5) * 1.2), 5.0);
+    float spur = pow(0.5 + 0.5 * cos(wave * 2.0 + 0.8 + clouds), 8.0) * 0.35;
+    float body = exp(-r * 2.1) * smoothstep(1.55, 0.8, r);
+    float lane = pow(0.5 + 0.5 * cos(wave - 0.5 + (clouds - 0.5)), 14.0) * smoothstep(0.35, 0.65, fbm(q * 14.0 + 4.0));
+    vec2 bq = rot(0.45) * q;
+    float bar = exp(-(bq.x * bq.x / 0.045 + bq.y * bq.y / 0.006));
+    float bulge = exp(-r * r * 60.0);
+    float hii = smoothstep(0.68, 0.82, fbm(q * 22.0 + 2.0)) * arm;
+    vec2 sq = q * 140.0; vec2 sc = floor(sq); float sh = hash2(sc);
+    float speck = step(0.965, sh) * smoothstep(0.45, 0.0, length(fract(sq) - 0.5)) * (arm * 1.5 + 0.2);
+    vec3 g = vec3(0.55, 0.68, 1.0) * (arm + spur) * (0.4 + 0.9 * clouds);
+    g += vec3(1.0, 0.8, 0.55) * 0.22;
+    g *= body * 2.4;
+    g += vec3(1.0, 0.8, 0.52) * (bar * 0.9 + bulge * 1.4);
+    g += vec3(1.0, 0.3, 0.48) * hii * body * 3.0;
+    g += vec3(0.85, 0.9, 1.0) * speck * body * 5.0;
+    g *= 1.0 - 0.85 * lane * smoothstep(0.1, 0.3, r);
+    col = col * (1.0 - clamp(dot(g, vec3(0.33)) * 3.0, 0.0, 1.0)) + g;
+  }
+  float dperp = length(cross(rd, -ro));
+  col += vec3(1.0, 0.8, 0.52) * (exp(-dperp * dperp * 70.0) * 0.8 + 0.08 * exp(-dperp * 5.0));
+  gl_FragColor = vec4(finish(col), 1.0);
+}`,
+
+    // Northern lights over a dark ridge, mirrored in a still lake.
+    aurora: `
+float tri(float x) { return clamp(abs(fract(x) - 0.5), 0.01, 0.49); }
+vec2 tri2(vec2 p) { return vec2(tri(p.x) + tri(p.y), tri(p.y + tri(p.x))); }
+float curtain(vec2 p) {
+  float z = 1.8, z2 = 2.5, rz = 0.0;
+  p *= rot(p.x * 0.06);
+  vec2 bp = p;
+  for (int i = 0; i < 5; i++) {
+    vec2 dg = tri2(bp * 1.85) * 0.75;
+    dg *= rot(uTime * 0.045);
+    p -= dg / z2;
+    bp *= 1.3; z2 *= 0.45; z *= 0.42;
+    p *= 1.21 + (rz - 1.0) * 0.02;
+    rz += tri(p.x + tri(p.y)) * z;
+    p *= -mat2(0.95534, 0.29552, -0.29552, 0.95534);
+  }
+  return clamp(1.0 / pow(rz * 29.0, 1.3), 0.0, 0.55);
+}
+vec3 sky(vec2 uv) {
+  vec3 col = mix(vec3(0.02, 0.05, 0.09), vec3(0.004, 0.008, 0.025), smoothstep(-0.3, 0.5, uv.y));
+  col += stars2(uv * 1.3) * smoothstep(-0.25, 0.1, uv.y) * 0.9;
+  vec3 rd = normalize(vec3(uv.x, uv.y + 0.32, 1.0));
+  if (rd.y > 0.0) {
+    vec3 acc = vec3(0.0); vec4 avg = vec4(0.0);
+    for (int i = 0; i < 42; i++) {
+      float fi = float(i);
+      float pt = (0.8 + pow(fi, 1.4) * 0.002) / (rd.y * 2.0 + 0.4);
+      vec2 p = (rd * pt).zx * 1.0 + vec2(uTime * 0.01, 0.0);
+      float rzt = curtain(p);
+      vec4 c2 = vec4((sin(1.0 - vec3(2.15, -0.5, 1.2) + fi * 0.043) * 0.5 + 0.5) * rzt, rzt);
+      avg = mix(avg, c2, 0.5);
+      acc += avg.rgb * exp2(-fi * 0.065 - 2.5) * smoothstep(0.0, 5.0, fi);
+    }
+    col += acc * 1.8 * smoothstep(0.0, 0.08, rd.y);
+  }
+  return col;
+}
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
+  float lake = -0.34;
+  float ridge = -0.27 + 0.09 * fbm(vec2(uv.x * 2.2 + 3.0, 1.0)) + 0.035 * fbm(vec2(uv.x * 9.0, 4.0));
+  vec3 col;
+  if (uv.y > ridge) {
+    col = sky(uv);
+  } else if (uv.y > lake) {
+    col = vec3(0.004, 0.007, 0.012);
+  } else {
+    float ripple = 0.004 * sin(uv.y * 160.0 + uTime * 0.6) * (lake - uv.y) * 6.0;
+    vec2 m = vec2(uv.x + ripple, 2.0 * lake - uv.y);
+    float mr = -0.27 + 0.09 * fbm(vec2(m.x * 2.2 + 3.0, 1.0)) + 0.035 * fbm(vec2(m.x * 9.0, 4.0));
+    col = (m.y > mr ? sky(m) : vec3(0.004, 0.007, 0.012)) * 0.42;
+  }
+  gl_FragColor = vec4(finish(col), 1.0);
+}`,
+
+    nebula: `
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
+  vec2 q = uv * 1.15 + vec2(uTime * 0.003, uTime * 0.0012);
+  vec2 w = vec2(fbm(q * 1.4 + vec2(0.0, uTime * 0.008)), fbm(q * 1.4 + vec2(5.2, 1.3 - uTime * 0.006)));
+  float n = fbm(q * 1.9 + w * 1.8);
+  float n2 = fbm(q * 3.2 - w * 1.3 + 3.0);
+  float dust = smoothstep(0.25, 0.62, fbm(q * 4.2 + w * 2.6 + 7.0));
+  vec3 col = vec3(0.012, 0.004, 0.03);
+  col += vec3(0.55, 0.08, 0.32) * smoothstep(0.38, 0.85, n) * 1.3;
+  col += vec3(0.08, 0.42, 0.55) * smoothstep(0.45, 0.92, n2) * 0.9;
+  col += vec3(1.0, 0.62, 0.32) * pow(smoothstep(0.5, 0.95, n * n2 * 1.7), 2.0) * 1.1;
+  col *= 0.35 + 0.65 * dust;
+  col += stars2(uv + vec2(uTime * 0.002, 0.0)) * 1.1;
+  vec2 g = uv * 5.0 + vec2(uTime * 0.01, 0.0); vec2 c = floor(g); vec2 f = fract(g) - 0.5;
+  float h = hash2(c + 91.0);
+  if (h > 0.93) {
+    f -= (vec2(hash2(c + 2.0), hash2(c + 5.0)) - 0.5) * 0.5;
+    float core = exp(-dot(f, f) * 900.0);
+    float spikes = exp(-abs(f.x) * 260.0) * exp(-abs(f.y) * 9.0) + exp(-abs(f.y) * 260.0) * exp(-abs(f.x) * 9.0);
+    col += mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.8, 0.6), hash2(c)) * (core * 2.0 + spikes * 0.6) * (h - 0.93) * 14.0;
+  }
+  gl_FragColor = vec4(finish(col), 1.0);
+}`,
+
+    // A total eclipse: the Moon's black disk, the corona's streamers, and a little pink at the edge.
+    eclipse: `
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
+  vec2 d = uv - vec2(0.0, 0.03);
+  float r = length(d);
+  float R = 0.15;
+  vec3 col = vec3(0.004, 0.006, 0.018) + stars2(uv * 1.2) * 0.7;
+  float k = max(r - R, 0.0);
+  vec2 dir = d / max(r, 1e-4);
+  float streak = pow(fbm(dir * 3.2 + vec2(10.0, uTime * 0.012)), 2.0) * 2.4 + pow(fbm(dir * 9.0 + vec2(4.0, uTime * 0.02)), 3.0) * 1.6;
+  float flow = 0.7 + 0.3 * fbm(dir * 6.0 * (1.0 + k * 1.5) - vec2(uTime * 0.03));
+  float corona = exp(-k * 7.0) * (0.35 + streak) * flow;
+  corona += exp(-k * 38.0) * 1.4;
+  col += vec3(0.95, 0.93, 1.0) * corona * 0.9;
+  col += vec3(0.55, 0.65, 1.0) * 0.12 * exp(-r * 2.6);
+  float prom = smoothstep(0.62, 0.85, fbm(dir * 14.0 + vec2(uTime * 0.015, 0.0))) * exp(-k * 160.0);
+  col += vec3(1.0, 0.25, 0.42) * prom * 2.2;
+  col = mix(col, vec3(0.006, 0.006, 0.01), smoothstep(R + 0.0015, R - 0.0015, r));
+  gl_FragColor = vec4(finish(col), 1.0);
+}`,
+
+    // A ringed gas giant, lit from the side; its rings cast a shadow on it and it on them.
+    planet: `
+vec2 sphere(vec3 ro, vec3 rd, float r) {
+  float b = dot(ro, rd); float c = dot(ro, ro) - r * r; float h = b * b - c;
+  if (h < 0.0) return vec2(-1.0);
+  h = sqrt(h); return vec2(-b - h, -b + h);
+}
+float rings(float r) {
+  if (r < 1.35 || r > 2.35) return 0.0;
+  float d = 0.55 + 0.45 * noise(vec2(r * 46.0, 0.5)) * (0.6 + 0.4 * noise(vec2(r * 9.0, 3.0)));
+  d *= 1.0 - smoothstep(0.012, 0.0, abs(r - 1.98) - 0.035) * 0.92;
+  d *= smoothstep(1.35, 1.45, r) * smoothstep(2.35, 2.25, r);
+  return d;
+}
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
+  uv.x -= 0.32 * min(uRes.x / uRes.y, 1.8) / 1.8;
+  float yaw = 0.35 + 0.12 * sin(uTime * 0.01);
+  vec3 ro = vec3(sin(yaw) * 5.6, 1.1, -cos(yaw) * 5.6);
+  vec3 fw = normalize(-ro);
+  vec3 rt = normalize(cross(fw, vec3(0.0, 1.0, 0.0)));
+  vec3 up = cross(rt, fw);
+  vec3 rd = normalize(fw * 1.9 + uv.x * rt + uv.y * up);
+  mat2 tilt = rot(0.38);
+  vec3 o = ro; vec3 d = rd;
+  o.xy = tilt * o.xy; d.xy = tilt * d.xy;
+  vec3 L = normalize(vec3(-1.0, 0.25, -0.55));
+  L.xy = tilt * L.xy;
+  vec3 col = stars3(rd);
+  vec2 hs = sphere(o, d, 1.0);
+  float tr = -o.y / d.y;
+  vec3 pr = o + d * tr;
+  float rr = length(pr.xz);
+  float ringA = tr > 0.0 ? rings(rr) : 0.0;
+  float ringLit = 1.0;
+  if (ringA > 0.0) {
+    vec2 sh = sphere(pr, L, 1.0);
+    if (sh.x > 0.0) ringLit = 0.06;
+  }
+  vec3 ringCol = mix(vec3(0.72, 0.62, 0.5), vec3(0.95, 0.88, 0.75), noise(vec2(rr * 20.0, 1.0))) * ringLit * (0.35 + 0.65 * abs(L.y) * 2.5);
+  if (hs.x > 0.0) {
+    vec3 p = o + d * hs.x;
+    vec3 n = normalize(p);
+    float lat = p.y;
+    float lon = atan(p.z, p.x);
+    float bands = noise(vec2(lat * 18.0, 0.0)) * 0.6 + noise(vec2(lat * 46.0, lon * 1.5 + uTime * 0.02 * (1.0 + 0.4 * sin(lat * 12.0)))) * 0.4;
+    vec3 surf = mix(vec3(0.62, 0.48, 0.32), vec3(0.95, 0.86, 0.68), bands);
+    surf = mix(surf, vec3(0.78, 0.6, 0.42), smoothstep(0.75, 1.0, abs(lat)) * 0.5);
+    float diff = smoothstep(-0.08, 0.5, dot(n, L));
+    float tsh = -p.y / L.y;
+    if (tsh > 0.0) {
+      vec3 sp = p + L * tsh;
+      diff *= 1.0 - 0.8 * rings(length(sp.xz));
+    }
+    vec3 pc = surf * diff * 1.2;
+    pc += vec3(0.5, 0.6, 0.9) * pow(1.0 - max(dot(n, -d), 0.0), 3.0) * 0.35 * smoothstep(-0.2, 0.4, dot(n, L));
+    col = pc;
+    if (ringA > 0.0 && tr < hs.x) col = mix(col, ringCol, ringA * 0.9);
+  } else if (ringA > 0.0) {
+    col = mix(col, ringCol, ringA * 0.9);
+  }
+  gl_FragColor = vec4(finish(col), 1.0);
+}`,
+
+    // Drifting slowly forward through the stars, with a faint haze.
+    drift: `
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
+  vec3 col = vec3(0.004, 0.006, 0.02);
+  vec2 h = uv * 1.3 + vec2(uTime * 0.004, 0.0);
+  col += vec3(0.08, 0.04, 0.16) * smoothstep(0.35, 0.9, fbm(h * 1.5)) + vec3(0.02, 0.08, 0.12) * smoothstep(0.4, 0.95, fbm(h * 2.3 + 5.0));
+  for (int i = 0; i < 6; i++) {
+    float fi = float(i);
+    float depth = fract(fi / 6.0 + uTime * 0.012);
+    float scale = mix(22.0, 1.2, depth);
+    float fade = smoothstep(0.0, 0.25, depth) * smoothstep(1.0, 0.85, depth);
+    vec2 g = uv * scale + fi * vec2(13.1, 7.7) + floor(fi / 6.0 + uTime * 0.012) * vec2(3.3, 9.1);
+    vec2 c = floor(g); vec2 f = fract(g) - 0.5;
+    float hh = hash2(c + fi * 3.0);
+    if (hh > 0.88) {
+      f -= (vec2(hash2(c + 1.7), hash2(c + 4.4)) - 0.5) * 0.7;
+      float b = smoothstep(0.05 + 0.04 * depth, 0.0, length(f)) * (hh - 0.88) * 9.0;
+      col += b * fade * mix(vec3(1.0, 0.85, 0.7), vec3(0.7, 0.82, 1.0), hash2(c + 2.0));
+    }
+  }
+  gl_FragColor = vec4(finish(col), 1.0);
+}`,
+  };
+
+  const QUALITY = { blackhole: 0.5, quasar: 0.45, milkyway: 0.6, aurora: 0.5, nebula: 0.55, eclipse: 0.6, planet: 0.6, drift: 0.6 };
+
+  function start() {
+    if (document.querySelector('canvas.cabin-space')) return;
+    const canvas = document.createElement('canvas');
+    canvas.className = 'cabin-space';
+    canvas.setAttribute('aria-hidden', 'true');
+    const gl = canvas.getContext('webgl', { antialias: false, depth: false, alpha: false, powerPreference: still ? 'low-power' : 'default', preserveDrawingBuffer: still });
+    if (!gl) return;
+
+    function shader(type, source) {
+      const one = gl.createShader(type);
+      gl.shaderSource(one, source);
+      gl.compileShader(one);
+      if (!gl.getShaderParameter(one, gl.COMPILE_STATUS)) { console.warn('Cabin space:', gl.getShaderInfoLog(one)); return null; }
+      return one;
+    }
+    const vs = shader(gl.VERTEX_SHADER, 'attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }');
+    const source = MAIN[cfg.scene];
+    const head = source.match(/^\s*(#define[^\n]*\n\s*)*/)[0];
+    const fs = shader(gl.FRAGMENT_SHADER, head + COMMON + source.slice(head.length));
+    if (!vs || !fs) return;
+    const program = gl.createProgram();
+    gl.attachShader(program, vs);
+    gl.attachShader(program, fs);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const where = gl.getAttribLocation(program, 'p');
+    gl.enableVertexAttribArray(where);
+    gl.vertexAttribPointer(where, 2, gl.FLOAT, false, 0, 0);
+    const uRes = gl.getUniformLocation(program, 'uRes');
+    const uTime = gl.getUniformLocation(program, 'uTime');
+
+    const dim = document.createElement('div');
+    dim.className = 'cabin-space-dim';
+    dim.setAttribute('aria-hidden', 'true');
+    document.body.prepend(canvas, dim);
+    document.documentElement.classList.add('cabin-space-on');
+
+    let scale = QUALITY[cfg.scene];
+    function size() {
+      const w = Math.max(240, Math.round(innerWidth * scale));
+      const h = Math.max(160, Math.round(innerHeight * scale));
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); return true; }
+      return false;
+    }
+
+    // The clock carries on across pages, and starts at a random point the first time.
+    const KEY = 'cabinSpaceTime';
+    let clock = parseFloat(sessionStorage.getItem(KEY));
+    if (!isFinite(clock)) clock = 40 + Math.random() * 300;
+    const save = function () { try { sessionStorage.setItem(KEY, String(clock)); } catch (e) { /* private mode */ } };
+    addEventListener('pagehide', save);
+    setInterval(save, 3000);
+
+    function draw() {
+      gl.uniform2f(uRes, canvas.width, canvas.height);
+      gl.uniform1f(uTime, clock);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
+    size();
+    if (still) {
+      draw();
+      let wait = 0;
+      addEventListener('resize', function () { clearTimeout(wait); wait = setTimeout(function () { if (size()) draw(); }, 200); });
+      return;
+    }
+    addEventListener('resize', size);
+
+    let last = performance.now();
+    let lastDraw = 0;
+    let slow = 0;
+    function frame(now) {
+      requestAnimationFrame(frame);
+      const gap = document.hasFocus() ? 1000 / 30 : 1000 / 12;
+      if (now - lastDraw < gap - 2) return;
+      const spent = now - lastDraw;
+      lastDraw = now;
+      clock += Math.min(0.25, (now - last) / 1000) * speed;
+      last = now;
+      draw();
+      // Draw smaller if frames come late (the page is what matters), larger again if there's room.
+      if (spent > gap * 1.6) slow++; else if (spent < gap * 1.15) slow--;
+      if (slow > 25 && scale > 0.25) { scale *= 0.85; size(); slow = 0; }
+      if (slow < -300 && scale < QUALITY[cfg.scene]) { scale = Math.min(QUALITY[cfg.scene], scale * 1.1); size(); slow = 0; }
+    }
+    document.addEventListener('visibilitychange', function () { last = performance.now(); });
+    requestAnimationFrame(frame);
+  }
+
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-tasks.js <<'CABIN_PLUGIN_EOF'
@@ -39482,7 +40053,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.29.0638 is installed."
+echo "Cabin 2026.12.29.1242 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
