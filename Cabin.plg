@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.29.0148"
+        version="2026.12.29.0159"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.29.0148
+###2026.12.29.0159
+- Fixed: the container editor's header showed "Container" and no icon for some containers (UptimeKuma), because Unraid fills the form in a moment after the page loads. The header now follows the name, icon and repository fields as they fill in or change, and uses the icon Unraid keeps for the container when the template has none or it won't load.
 - Add / Edit Container is a Mac settings window (new default): Docker › the container's name in the toolbar with the Basic / Advanced switch, the app's icon, name and repository on top, General, Network, Ports, Paths &amp; Variables, More settings and Resources as rounded cards, a sidebar that jumps to each section and follows the scroll, and Apply / Done on a bar that stays at the bottom. The form, its Edit / Remove dialogs, Show more settings and saving are Unraid's own. Settings → Cabin → Container editor goes back to Unraid's page.
 - The pages inside Settings (Identification, Network, Docker, Disk Settings, plugins' settings …) are Mac settings windows, like System Settings (new default): Settings › page at the top, Unraid's tabs (Network: Interface eth0, Interface Extra, Routing Table) or a page's sections in a sidebar with coloured icons, each form's settings gathered into one rounded list with the label on the left and the value on the right, and Apply / Done under it. A section with unsaved changes gets a dot. Fields, Unraid's scripts and saving are unchanged. Settings → Cabin → Pages inside Settings goes back to Unraid's layout. Values on a share's page now sit at the right of their row too.
 - Apps, Mac App Store view, closer to the real thing: the store is one window with its sidebar inside, the search field at the top of the sidebar (on wide windows), and each section with a colourful squircle icon like macOS's System Settings. Home opens with a large featured banner for this month's Spotlight app, tinted from its icon, with Get or Open. Shelves have hairlines between rows. An app's page is laid out like an App Store product page: Get / Open pill, plain description, requirements in a note, screenshots in a strip that scrolls sideways, Details as label and value rows, grey pill buttons and Done to close.
@@ -123,10 +124,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.29.0148" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.29.0159" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.29.0148" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.29.0159" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -532,7 +533,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(in_array($cabin['docker_view'] ?? 'icons', ['icons', 'full', 'compact'], true) ? ($cabin['docker_view'] ?? 'icons') : 'icons') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.29.0148', -4) === '-dev'): ?>
+<?php if (substr('2026.12.29.0159', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -554,7 +555,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.29.0148: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.29.0159: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -1712,6 +1713,11 @@ foreach (($disks ?? []) as $cabinDisk) {
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/changelog.json <<'CABIN_PLUGIN_EOF'
 [
+ {
+  "version": "2026.12.29.0159",
+  "date": "2026-12-28T20:59:04-05:00",
+  "notes": "- Fixed: the container editor's header showed \"Container\" and no icon for some containers (UptimeKuma), because Unraid fills the form in a moment after the page loads. The header now follows the name, icon and repository fields as they fill in or change, and uses the icon Unraid keeps for the container when the template has none or it won't load."
+ },
  {
   "version": "2026.12.29.0148",
   "date": "2026-12-28T20:48:42-05:00",
@@ -7169,22 +7175,44 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-container.js <<'CABIN_PLUGIN
     const art = el('span', 'cabin-ce-icon');
     const image = el('img');
     image.alt = '';
-    const setIcon = function () {
-      const url = iconInput && clean(iconInput.value);
-      if (url) { image.src = url; art.classList.remove('cabin-ce-noicon'); } else { image.removeAttribute('src'); art.classList.add('cabin-ce-noicon'); }
-    };
-    image.addEventListener('error', function () { art.classList.add('cabin-ce-noicon'); });
     art.append(image);
-    setIcon();
-    const headText = el('div', 'cabin-ce-head-text');
-    const headName = el('b', '', here.textContent);
+    // Unraid can fill the form in a moment after the page loads, so the header reads the
+    // fields again whenever the form changes. With no icon in the template (or one that won't
+    // load), the icon Unraid keeps for the container on the Docker page is used.
     const repo = form.querySelector('[name="contRepository"]');
-    const headRepo = el('span', '', repo ? clean(repo.value) : '');
+    const headText = el('div', 'cabin-ce-head-text');
+    const headName = el('b');
+    const headRepo = el('span');
     headText.append(headName, headRepo);
     head.append(art, headText);
-    if (iconInput) iconInput.addEventListener('input', setIcon);
-    nameInput.addEventListener('input', function () { headName.textContent = clean(nameInput.value) || 'New container'; here.textContent = headName.textContent; });
-    if (repo) repo.addEventListener('input', function () { headRepo.textContent = clean(repo.value); });
+    let shownIcon = null;
+    let iconFailed = '';
+    image.addEventListener('error', function () {
+      iconFailed = image.getAttribute('src') || '';
+      refreshHead();
+    });
+    function refreshHead() {
+      const name = clean(nameInput.value) || (/AddContainer/.test(location.pathname) ? 'New container' : 'Container');
+      if (headName.textContent !== name) { headName.textContent = name; here.textContent = name; }
+      const repository = repo ? clean(repo.value) : '';
+      if (headRepo.textContent !== repository) headRepo.textContent = repository;
+      const own = iconInput ? clean(iconInput.value) : '';
+      const saved = clean(nameInput.value) ? '/state/plugins/dynamix.docker.manager/images/' + encodeURIComponent(clean(nameInput.value)) + '-icon.png' : '';
+      const choice = own && own !== iconFailed ? own : saved && saved !== iconFailed ? saved : '';
+      if (choice !== shownIcon) {
+        shownIcon = choice;
+        if (choice) { image.src = choice; art.classList.remove('cabin-ce-noicon'); }
+        else { image.removeAttribute('src'); art.classList.add('cabin-ce-noicon'); }
+      }
+    }
+    [nameInput, iconInput, repo].forEach(function (input) {
+      if (input) ['input', 'change'].forEach(function (type) { input.addEventListener(type, refreshHead); });
+    });
+    refreshHead();
+    // Values set by script fire no events: look again for the first few seconds.
+    let looks = 0;
+    const look = setInterval(function () { refreshHead(); if (++looks > 12) clearInterval(look); }, 500);
+    window.addEventListener('load', refreshHead);
 
     canvas.before(wrap);
     main.append(head, canvas);
@@ -7272,7 +7300,7 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-container.js <<'CABIN_PLUGIN
     new MutationObserver(function () {
       if (queued) return;
       queued = true;
-      requestAnimationFrame(function () { queued = false; sync(); spy(); });
+      requestAnimationFrame(function () { queued = false; sync(); spy(); refreshHead(); });
     }).observe(form, { attributes: true, attributeFilter: ['style', 'class'], subtree: true, childList: true });
     sync();
     spy();
@@ -37834,7 +37862,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.29.0148 is installed."
+echo "Cabin 2026.12.29.0159 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
