@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.28.0350"
+        version="2026.12.29.0148"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,8 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.28.0350
+###2026.12.29.0148
+- Add / Edit Container is a Mac settings window (new default): Docker › the container's name in the toolbar with the Basic / Advanced switch, the app's icon, name and repository on top, General, Network, Ports, Paths &amp; Variables, More settings and Resources as rounded cards, a sidebar that jumps to each section and follows the scroll, and Apply / Done on a bar that stays at the bottom. The form, its Edit / Remove dialogs, Show more settings and saving are Unraid's own. Settings → Cabin → Container editor goes back to Unraid's page.
 - The pages inside Settings (Identification, Network, Docker, Disk Settings, plugins' settings …) are Mac settings windows, like System Settings (new default): Settings › page at the top, Unraid's tabs (Network: Interface eth0, Interface Extra, Routing Table) or a page's sections in a sidebar with coloured icons, each form's settings gathered into one rounded list with the label on the left and the value on the right, and Apply / Done under it. A section with unsaved changes gets a dot. Fields, Unraid's scripts and saving are unchanged. Settings → Cabin → Pages inside Settings goes back to Unraid's layout. Values on a share's page now sit at the right of their row too.
 - Apps, Mac App Store view, closer to the real thing: the store is one window with its sidebar inside, the search field at the top of the sidebar (on wide windows), and each section with a colourful squircle icon like macOS's System Settings. Home opens with a large featured banner for this month's Spotlight app, tinted from its icon, with Get or Open. Shelves have hairlines between rows. An app's page is laid out like an App Store product page: Get / Open pill, plain description, requirements in a note, screenshots in a strip that scrolls sideways, Details as label and value rows, grey pill buttons and Done to close.
 - Fixed: the Finder window for a share's files only appeared on Main → Browse, not when you open a share from the Shares tab (Shares → Browse); it now appears on both.
@@ -122,10 +123,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.28.0350" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.29.0148" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.28.0350" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.29.0148" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -216,6 +217,9 @@ if (isset($themeHelper) && method_exists($themeHelper, 'isTopNavTheme') && !$the
 <?php endif; ?>
 <?php if (($cabin['browse_view'] ?? 'finder') === 'finder' && preg_match('#^/(Main|Shares)/Browse/?$#', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH))): ?>
 <script defer src="<?php autov('/plugins/Cabin/scripts/cabin-browse.js') ?>"></script>
+<?php endif; ?>
+<?php if (($cabin['container_view'] ?? 'mac') === 'mac' && preg_match('#^/(Docker|Apps)/(UpdateContainer|AddContainer)/?$#', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH))): ?>
+<script defer src="<?php autov('/plugins/Cabin/scripts/cabin-container.js') ?>"></script>
 <?php endif; ?>
 <?php if (($cabin['settings_page_view'] ?? 'mac') === 'mac' && preg_match('#^/Settings/(?!Cabin)[A-Za-z0-9_.-]+/?$#', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH))): ?>
 <script defer src="<?php autov('/plugins/Cabin/scripts/cabin-settings-page.js') ?>"></script>
@@ -528,7 +532,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(in_array($cabin['docker_view'] ?? 'icons', ['icons', 'full', 'compact'], true) ? ($cabin['docker_view'] ?? 'icons') : 'icons') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.28.0350', -4) === '-dev'): ?>
+<?php if (substr('2026.12.29.0148', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -550,7 +554,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.28.0350: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.29.0148: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -1107,6 +1111,16 @@ _(Page layout)_:
 > like the Mac's System Settings, a search field and an Icons / List switch. Right-click an item
 > in Settings or Tools to add it to Favourites. Plugins shows a blue dot on each one with an
 > update; click a plugin for its details, Update, Release Notes and Uninstall.
+
+_(Container editor)_:
+: <select name="container_view">
+  <?=mk_option($cabin['container_view'] ?? 'mac', "mac", _("Mac settings window"))?>
+  <?=mk_option($cabin['container_view'] ?? 'mac', "unraid", _("Unraid's page"))?>
+  </select>
+
+> Add / Edit Container as a Mac settings window: the app's icon and name on top, General,
+> Network, Ports, Paths & Variables, More settings and Resources as cards with a sidebar that
+> jumps to each, and Apply / Done on a bar that stays at the bottom.
 
 _(Pages inside Settings)_:
 : <select name="settings_page_view">
@@ -1699,6 +1713,11 @@ CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/changelog.json <<'CABIN_PLUGIN_EOF'
 [
  {
+  "version": "2026.12.29.0148",
+  "date": "2026-12-28T20:48:42-05:00",
+  "notes": "- Add / Edit Container is a Mac settings window (new default): Docker › the container's name in the toolbar with the Basic / Advanced switch, the app's icon, name and repository on top, General, Network, Ports, Paths & Variables, More settings and Resources as rounded cards, a sidebar that jumps to each section and follows the scroll, and Apply / Done on a bar that stays at the bottom. The form, its Edit / Remove dialogs, Show more settings and saving are Unraid's own. Settings → Cabin → Container editor goes back to Unraid's page."
+ },
+ {
   "version": "2026.12.28.0350",
   "date": "2026-12-27T22:50:46-05:00",
   "notes": "- The pages inside Settings (Identification, Network, Docker, Disk Settings, plugins' settings …) are Mac settings windows, like System Settings (new default): Settings › page at the top, Unraid's tabs (Network: Interface eth0, Interface Extra, Routing Table) or a page's sections in a sidebar with coloured icons, each form's settings gathered into one rounded list with the label on the left and the value on the right, and Apply / Done under it. A section with unsaved changes gets a dot. Fields, Unraid's scripts and saving are unchanged. Settings → Cabin → Pages inside Settings goes back to Unraid's layout. Values on a share's page now sit at the right of their row too."
@@ -2010,6 +2029,7 @@ main_view="disks"
 browse_view="finder"
 share_page_view="mac"
 settings_page_view="mac"
+container_view="mac"
 apps_style="mac"
 prefetch="yes"
 vm_view="icons"
@@ -7034,6 +7054,236 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-browse.js <<'CABIN_PLUGIN_EO
     let tries = 0;
     const timer = setInterval(function () {
       if (start() || ++tries > 60) clearInterval(timer);
+    }, 150);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-container.js <<'CABIN_PLUGIN_EOF'
+/*
+ * Cabin: Add / Edit Container (Docker → a container → Edit, and Apps → Get) as a Mac settings
+ * window. Unraid's Docker manager scripts drive this form closely (Basic / Advanced view,
+ * "Show more settings", the Edit / Remove buttons of each path, port and variable, Add another
+ * Path …), so nothing is taken apart: the form stays one form, in its order, with its ids and
+ * classes. Cabin only
+ *
+ *  - puts it in a window with Docker › the container's name in the toolbar and Unraid's
+ *    Basic / Advanced switch beside it,
+ *  - adds a header with the app's icon, name and repository,
+ *  - inserts section titles (General, Network, Ports, Paths & Variables, More settings,
+ *    Resources) and gathers the rows between them into rounded cards,
+ *  - lists the sections in a sidebar that scrolls to each one and follows the scroll,
+ *  - keeps Apply / Done on a bar at the bottom of the window.
+ *
+ * Saving, and everything the buttons do, is Unraid's own. Settings → Cabin → Container editor
+ * switches back to Unraid's page.
+ */
+(function () {
+  'use strict';
+
+  if (!/^\/(Docker|Apps)\/(UpdateContainer|AddContainer)\/?$/.test(location.pathname)) return;
+  const root = document.documentElement;
+
+  const SVG = {
+    general: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h6"/></svg>',
+    network: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
+    config: '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+    more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>',
+    resources: '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>',
+  };
+  const COLOURS = { general: ['#a3a3ab', '#6c6c74'], network: ['#5aa7ff', '#1f6fe5'], config: ['#ffb44d', '#f07d12'], more: ['#c58cff', '#8a4ee8'], resources: ['#5fd877', '#24a148'] };
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+
+  function clean(text) {
+    return (text || '').replace(/\s+/g, ' ').trim();
+  }
+
+  /** The child of the form that holds this node. */
+  function topOf(node, form) {
+    while (node && node.parentElement !== form) node = node.parentElement;
+    return node;
+  }
+
+  function rowLabelled(form, pattern) {
+    const dt = [...form.querySelectorAll('dt')].find(function (term) { return pattern.test(clean(term.textContent)); });
+    return dt ? topOf(dt, form) : null;
+  }
+
+  function start() {
+    const canvas = document.getElementById('canvas');
+    const form = canvas && canvas.querySelector('form');
+    if (!form || document.querySelector('.cabin-ce') || !form.querySelector('[name="contName"]')) return false;
+    const content = canvas.parentElement;
+    const title = content.querySelector(':scope > div.title');
+
+    // Sections, each starting at a row of the form (only those this page has).
+    const plan = [
+      { key: 'general', label: 'General', at: form.firstElementChild },
+      { key: 'network', label: 'Network', at: rowLabelled(form, /^Network Type/i) },
+      { key: 'config', label: 'Ports, Paths & Variables', at: document.getElementById('configLocation') },
+      { key: 'more', label: 'More settings', at: document.getElementById('configLocationAdvanced') },
+      { key: 'resources', label: 'Resources', at: document.getElementById('dockerAllocations') },
+    ].filter(function (part) { return part.at && part.at.parentElement === form; });
+
+    // The row with Apply / Done (Unraid's submit row).
+    const submit = [...form.children].filter(function (node) { return node.matches('dl') && node.querySelector('input[type="submit"], input[type="button"][value="Done"], input[type="button"][onclick*="done"]'); }).pop();
+
+    // Window
+    const wrap = el('div', 'cabin-fw cabin-ss cabin-ce');
+    const bar = el('div', 'cabin-dk-bar');
+    const path = el('div', 'cabin-dk-path');
+    const back = el('a', 'cabin-dk-crumb', location.pathname.indexOf('/Apps/') === 0 ? 'Apps' : 'Docker');
+    back.href = location.pathname.indexOf('/Apps/') === 0 ? '/Apps' : '/Docker';
+    const nameInput = form.querySelector('[name="contName"]');
+    const here = el('span', 'cabin-dk-crumb cabin-here', clean(nameInput.value) || (/AddContainer/.test(location.pathname) ? 'New container' : 'Container'));
+    path.append(back, el('span', 'cabin-dk-crumb-sep', '›'), here);
+    bar.append(path);
+    // Unraid's Basic / Advanced view switch moves from the title to the toolbar.
+    const toggle = title && title.querySelector('span.right');
+    if (toggle && toggle.querySelector('input, label, .switch-button-background')) {
+      const holder = el('div', 'cabin-ce-view');
+      [...toggle.childNodes].forEach(function (node) { holder.append(node); });
+      bar.append(holder);
+    }
+
+    const body = el('div', 'cabin-fw-body');
+    const side = el('nav', 'cabin-fw-side');
+    side.setAttribute('aria-label', 'Sections');
+    const sideList = el('div', 'cabin-fw-side-list');
+    side.append(sideList);
+    const main = el('div', 'cabin-fw-main cabin-ss-main cabin-ce-main');
+    body.append(side, main);
+    wrap.append(bar, body);
+
+    // Header: icon, name, repository.
+    const head = el('div', 'cabin-ce-head');
+    const iconInput = form.querySelector('[name="contIcon"]');
+    const art = el('span', 'cabin-ce-icon');
+    const image = el('img');
+    image.alt = '';
+    const setIcon = function () {
+      const url = iconInput && clean(iconInput.value);
+      if (url) { image.src = url; art.classList.remove('cabin-ce-noicon'); } else { image.removeAttribute('src'); art.classList.add('cabin-ce-noicon'); }
+    };
+    image.addEventListener('error', function () { art.classList.add('cabin-ce-noicon'); });
+    art.append(image);
+    setIcon();
+    const headText = el('div', 'cabin-ce-head-text');
+    const headName = el('b', '', here.textContent);
+    const repo = form.querySelector('[name="contRepository"]');
+    const headRepo = el('span', '', repo ? clean(repo.value) : '');
+    headText.append(headName, headRepo);
+    head.append(art, headText);
+    if (iconInput) iconInput.addEventListener('input', setIcon);
+    nameInput.addEventListener('input', function () { headName.textContent = clean(nameInput.value) || 'New container'; here.textContent = headName.textContent; });
+    if (repo) repo.addEventListener('input', function () { headRepo.textContent = clean(repo.value); });
+
+    canvas.before(wrap);
+    main.append(head, canvas);
+    if (title) title.classList.add('cabin-fw-source');
+    root.classList.add('cabin-fw-on', 'cabin-ce-page');
+
+    // Section titles and cards: every row from one title to the next goes into that section's
+    // card (the rows keep their ids and classes, so Unraid's scripts still find them).
+    const starts = new Map(plan.map(function (part) { return [part.at, part]; }));
+    const sections = [];
+    let card = null;
+    [...form.children].forEach(function (node) {
+      if (node === submit) { card = null; return; }
+      if (starts.has(node)) {
+        const part = starts.get(node);
+        const heading = el('h3', 'cabin-ce-section', part.label);
+        heading.id = 'cabin-ce-' + part.key;
+        node.before(heading);
+        card = el('div', 'cabin-ce-card cabin-ce-card-' + part.key);
+        heading.after(card);
+        sections.push({ part: part, heading: heading, card: card });
+      }
+      if (card && !node.matches('input[type="hidden"]')) card.append(node);
+    });
+    form.querySelectorAll('dl').forEach(function (list) {
+      if (list === submit) return;
+      list.classList.add('cabin-ss-list');
+      [...list.children].forEach(function (node) { if (node.matches('dt') && !clean(node.textContent)) node.classList.add('cabin-ss-empty'); });
+    });
+
+    // Apply / Done on a bar at the bottom of the window.
+    if (submit) {
+      submit.classList.add('cabin-ce-actions');
+      const foot = el('div', 'cabin-ce-foot');
+      form.append(foot);
+      foot.append(submit);
+    }
+
+    // A section is listed when it has something to show (More settings and Resources appear
+    // once their "Show …" link is used).
+    const entries = sections.map(function (section) {
+      const entry = el('button', 'cabin-fw-side-item');
+      entry.type = 'button';
+      const symbol = el('span', 'cabin-fw-side-icon cabin-ss-side-icon');
+      const colours = COLOURS[section.part.key];
+      symbol.style.background = 'linear-gradient(160deg, ' + colours[0] + ', ' + colours[1] + ')';
+      symbol.innerHTML = SVG[section.part.key];
+      entry.append(symbol, el('span', 'cabin-fw-side-label', section.part.label));
+      entry.addEventListener('click', function () {
+        section.heading.scrollIntoView({ behavior: root.classList.contains('cabin-motion-none') ? 'auto' : 'smooth', block: 'start' });
+      });
+      sideList.append(entry);
+      return entry;
+    });
+
+    function visible(section) {
+      return [...section.card.children].some(function (node) { return node.offsetParent !== null || node.getClientRects().length; });
+    }
+
+    function sync() {
+      sections.forEach(function (section, index) {
+        const shown = visible(section);
+        section.heading.hidden = !shown;
+        section.card.classList.toggle('cabin-ce-empty', !shown);
+        entries[index].hidden = !shown;
+      });
+    }
+
+    let ticking = false;
+    function spy() {
+      ticking = false;
+      let current = 0;
+      sections.forEach(function (section, index) {
+        if (!section.heading.hidden && section.heading.getBoundingClientRect().top < innerHeight * 0.35) current = index;
+      });
+      entries.forEach(function (entry, index) {
+        entry.classList.toggle('cabin-on', index === current);
+        entry.setAttribute('aria-current', index === current ? 'true' : 'false');
+      });
+    }
+    window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(spy); } }, { passive: true });
+
+    // Unraid shows and hides rows as views and settings change.
+    let queued = false;
+    new MutationObserver(function () {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () { queued = false; sync(); spy(); });
+    }).observe(form, { attributes: true, attributeFilter: ['style', 'class'], subtree: true, childList: true });
+    sync();
+    spy();
+    return true;
+  }
+
+  function boot() {
+    if (start()) return;
+    let tries = 0;
+    const timer = setInterval(function () {
+      if (start() || ++tries > 40) clearInterval(timer);
     }, 150);
   }
 
@@ -24163,6 +24413,208 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
         justify-content: flex-start;
     }
 }
+
+/* ==========================================================================
+   Add / Edit Container (scripts/cabin-container.js): a Mac settings window around Unraid's
+   form, with section cards, a sidebar that scrolls to each and Apply / Done on a bottom bar.
+   ========================================================================== */
+:root:is(.Theme--black, .Theme--white) {
+    & .cabin-ce .cabin-dk-bar {
+        position: sticky;
+        top: var(--tp-sticky-top, 0px);
+        z-index: 5;
+        background: color-mix(in srgb, var(--tp-elevated) 92%, transparent);
+        -webkit-backdrop-filter: blur(16px);
+        backdrop-filter: blur(16px);
+    }
+
+    & .cabin-ce-view {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        gap: 0.6rem;
+        margin-left: auto;
+        color: var(--tp-muted);
+        font-size: 1.2rem;
+    }
+
+    & .cabin-ce .cabin-fw-side-list {
+        position: sticky;
+        top: calc(var(--tp-sticky-top, 0px) + 6rem);
+    }
+
+    & .cabin-ce .cabin-fw-side-item[hidden],
+    & .cabin-ce-section[hidden],
+    & .cabin-ce-card.cabin-ce-empty {
+        display: none;
+    }
+
+    & .cabin-ce-main {
+        max-width: 92rem;
+        padding-bottom: 0;
+    }
+
+    & .cabin-ce-main #canvas {
+        margin: 0;
+        padding: 0;
+    }
+
+    & .cabin-ce-head {
+        display: flex;
+        align-items: center;
+        gap: 1.6rem;
+        margin: 0.4rem 0 2rem;
+    }
+
+    & .cabin-ce-icon {
+        display: grid;
+        flex: none;
+        place-items: center;
+        width: 6.4rem;
+        height: 6.4rem;
+        overflow: hidden;
+        border-radius: 22.5%;
+        background: #fff;
+        box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06), 0 4px 12px rgb(0 0 0 / 0.18);
+    }
+
+    & .cabin-ce-icon img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    & .cabin-ce-icon.cabin-ce-noicon {
+        background: linear-gradient(160deg, #5aa7ff, #1f6fe5);
+    }
+
+    & .cabin-ce-icon.cabin-ce-noicon img {
+        display: none;
+    }
+
+    & .cabin-ce-head-text {
+        display: flex;
+        flex-direction: column;
+        gap: 0.3rem;
+        min-width: 0;
+    }
+
+    & .cabin-ce-head-text b {
+        font: 700 2.2rem/1.2 var(--tp-font-heading);
+    }
+
+    & .cabin-ce-head-text span {
+        overflow: hidden;
+        color: var(--tp-muted);
+        font-size: 1.3rem;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    & .cabin-ce-section {
+        margin: 2.2rem 0 0.8rem;
+        scroll-margin-top: calc(var(--tp-sticky-top, 0px) + 7rem);
+        font: 600 1.6rem/1.2 var(--tp-font-heading);
+    }
+
+    & .cabin-ce-section:first-of-type {
+        margin-top: 0;
+    }
+
+    & .cabin-ce-card {
+        overflow: hidden;
+        border: 1px solid var(--tp-border);
+        border-radius: 12px;
+        background: color-mix(in srgb, var(--tp-subtle) 40%, var(--tp-elevated));
+    }
+
+    /* Each row in a card: a line under it, full width. */
+    & .cabin-ce-card dl.cabin-ss-list {
+        margin: 0 0 -1px !important;
+    }
+
+    & .cabin-ce-card > :is(div, p):not(:has(dl)):not(:empty) {
+        padding: 0.8rem 1.4rem;
+    }
+
+    & .cabin-ce-card blockquote.inline_help {
+        margin: 0;
+        padding: 0.8rem 1.4rem 1rem;
+        border-bottom: 1px solid var(--tp-border);
+    }
+
+    /* Ports, paths and variables: the value with its Edit / Remove buttons, the description
+       under it in grey. */
+    & .cabin-ce-card-config dl.cabin-ss-list > dd {
+        gap: 0.6rem;
+    }
+
+    & .cabin-ce-card :is(.orange-text, .config-description, small) {
+        flex-basis: 100%;
+        color: var(--tp-muted) !important;
+        font-size: 1.2rem;
+        text-align: right;
+    }
+
+    & .cabin-ce-card a:is([onclick*="toggleRows"], [onclick*="showMore"], [onclick*="toggle"]) {
+        display: inline-block;
+        margin: 0.4rem 0;
+    }
+
+    /* Apply / Done on a frosted bar at the bottom of the window. */
+    & .cabin-ce-foot {
+        position: sticky;
+        bottom: 0;
+        z-index: 4;
+        display: flex;
+        justify-content: flex-end;
+        margin: 2rem -2.6rem 0;
+        padding: 1.2rem 2.6rem;
+        border-top: 1px solid var(--tp-border);
+        background: color-mix(in srgb, var(--tp-elevated) 90%, transparent);
+        -webkit-backdrop-filter: blur(16px);
+        backdrop-filter: blur(16px);
+    }
+
+    & .cabin-ce-foot dl.cabin-ce-actions {
+        display: flex;
+        gap: 0.8rem;
+        margin: 0;
+    }
+
+    & .cabin-ce-foot dl.cabin-ce-actions > dt {
+        display: none;
+    }
+
+    & .cabin-ce-foot dl.cabin-ce-actions > dd {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.8rem;
+        margin: 0;
+        padding: 0;
+    }
+
+    @media (max-width: 860px) {
+        & .cabin-ce .cabin-fw-side-list {
+            position: static;
+        }
+
+        & .cabin-ce-foot {
+            margin: 1.6rem -1rem 0;
+            padding: 1rem;
+        }
+
+        & .cabin-ce-card :is(.orange-text, .config-description, small) {
+            text-align: left;
+        }
+    }
+}
+
+/* Unraid's content box on this page scrolls on its own (overflow: auto), so nothing inside it
+   could stay put while the page scrolls; the window's toolbar, sidebar and Apply bar need to. */
+:root.cabin-ce-page:is(.Theme--black, .Theme--white) #displaybox > .content:has(> .cabin-ce) {
+    overflow: visible;
+}
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/styles/enhance.css <<'CABIN_PLUGIN_EOF'
 /* Elements added by scripts/enhance.js. Falls back to Unraid's own variables when the
@@ -37382,7 +37834,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.28.0350 is installed."
+echo "Cabin 2026.12.29.0148 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
