@@ -3,7 +3,7 @@
 
 <PLUGIN name="Cabin"
         author="HMMael"
-        version="2026.12.29.0219"
+        version="2026.12.29.0353"
         launch="Settings/CabinSettings"
         pluginURL="https://raw.githubusercontent.com/HMMael/cabin-release/main/Cabin.plg"
         support="https://github.com/HMMael/cabin-release/issues"
@@ -11,7 +11,11 @@
         min="7.2.0">
 
 <CHANGES>
-###2026.12.29.0219
+###2026.12.29.0353
+- Three more Mac windows (new defaults, each can be switched back in Settings → Cabin):
+  - A user's page (Users → a user, Add User) like Users &amp; Groups: the user's picture and name on top, and General, Password and Share Access in a sidebar.
+  - Add / Edit VM like the container editor: VMs › the VM in the toolbar with the XML / Form view switches, the VM's icon and name, and General, CPU &amp; Memory, Machine, Storage, Unraid Shares, Graphics, Sound, Network, USB &amp; PCI Devices and Advanced as cards with a sidebar that jumps to each.
+  - Tools → System Log like the Mac's Console: All Messages, Errors, Warnings, System, Array and Login with their counts in a sidebar (each sets Unraid's own switches), a row per line with a coloured dot, the time and the process, Find, Lines, Refresh and Download in the toolbar, details with Copy for the line you click, and the list follows new lines unless you've scrolled up.
 - A disk's page (Main → Disk 1, Cache, Parity …, and the flash drive) is a Mac Get Info window (new default), the companion of the Disk Utility window: Main › the disk in the toolbar, its icon, name, model, size and file system on top, and a sidebar with Disk (Settings, Device Status, Balance, Scrub, Check Filesystem) and SMART (SMART Settings, Self-Test, Attributes, Capabilities, Identity); the flash drive's has Flash Drive, SMB and Boot Menu. Settings are rounded lists; tables and logs sit in rounded frames. Every field and button is Unraid's own. Settings → Cabin → Disk pages goes back to Unraid's page.
 - Fixed: the container editor's header showed "Container" and no icon for some containers (UptimeKuma), because Unraid fills the form in a moment after the page loads. The header now follows the name, icon and repository fields as they fill in or change, and uses the icon Unraid keeps for the container when the template has none or it won't load.
 - Add / Edit Container is a Mac settings window (new default): Docker › the container's name in the toolbar with the Basic / Advanced switch, the app's icon, name and repository on top, General, Network, Ports, Paths &amp; Variables, More settings and Resources as rounded cards, a sidebar that jumps to each section and follows the scroll, and Apply / Done on a bar that stays at the bottom. The form, its Edit / Remove dialogs, Show more settings and saving are Unraid's own. Settings → Cabin → Container editor goes back to Unraid's page.
@@ -125,10 +129,10 @@ if [ -e /boot/config/plugins/$OLD.plg ] || [ -d /usr/local/emhttp/plugins/$OLD ]
   echo "Aurora Theme was installed: its Docker groups and statistics were copied to Cabin, and Aurora was removed."
 fi
 old=$(sed -n 's/^[[:space:]]*version="\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin.plg 2>/dev/null | head -n 1)
-if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.29.0219" ]]; then
+if [[ "$old" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ && "$old" != "2026.12.29.0353" ]]; then
   from=$(sed -n 's/.*"from":"\([^"]*\)".*/\1/p' /boot/config/plugins/Cabin/updated.json 2>/dev/null)
   [[ "$from" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[A-Za-z0-9._-]*$ ]] || from=$old
-  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.29.0219" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
+  printf '{"from":"%s","to":"%s","time":%s}\n' "$from" "2026.12.29.0353" "$(date +%s)" > /boot/config/plugins/Cabin/updated.json
 fi
 cat > /usr/local/emhttp/plugins/Cabin/Cabin.page <<'CABIN_PLUGIN_EOF'
 Menu="Buttons"
@@ -219,6 +223,16 @@ if (isset($themeHelper) && method_exists($themeHelper, 'isTopNavTheme') && !$the
 <?php endif; ?>
 <?php if (($cabin['browse_view'] ?? 'finder') === 'finder' && preg_match('#^/(Main|Shares)/Browse/?$#', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH))): ?>
 <script defer src="<?php autov('/plugins/Cabin/scripts/cabin-browse.js') ?>"></script>
+<?php endif; ?>
+<?php $cabinPath = (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH); ?>
+<?php if (($cabin['user_view'] ?? 'mac') === 'mac' && preg_match('#^/Users/(UserEdit|UserAdd)/?$#', $cabinPath)): ?>
+<script defer src="<?php autov('/plugins/Cabin/scripts/cabin-user.js') ?>"></script>
+<?php endif; ?>
+<?php if (($cabin['vm_view'] ?? 'mac') === 'mac' && preg_match('#^/VMs/(AddVM|UpdateVM)/?$#', $cabinPath)): ?>
+<script defer src="<?php autov('/plugins/Cabin/scripts/cabin-vm.js') ?>"></script>
+<?php endif; ?>
+<?php if (($cabin['console_view'] ?? 'mac') === 'mac' && preg_match('#^/Tools/Syslog/?$#', $cabinPath)): ?>
+<script defer src="<?php autov('/plugins/Cabin/scripts/cabin-console.js') ?>"></script>
 <?php endif; ?>
 <?php if (($cabin['device_view'] ?? 'mac') === 'mac' && preg_match('#^/Main/(Device|Flash)/?$#', (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH))): ?>
 <script defer src="<?php autov('/plugins/Cabin/scripts/cabin-device.js') ?>"></script>
@@ -537,7 +551,7 @@ if (in_array(rtrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PAT
 <script>window.cabinDockerDefault = <?= json_encode(in_array($cabin['docker_view'] ?? 'icons', ['icons', 'full', 'compact'], true) ? ($cabin['docker_view'] ?? 'icons') : 'icons') ?>;</script>
 <script>window.cabinTabs = <?= json_encode(array_values(array_filter(array_map('trim', explode(',', $cabin['tabbar_tabs'] ?? 'Dashboard,Main,Docker,Settings'))))) ?>;</script>
 <?php endif; ?>
-<?php if (substr('2026.12.29.0219', -4) === '-dev'): ?>
+<?php if (substr('2026.12.29.0353', -4) === '-dev'): ?>
 <?php // A dev build (version "...-dev", set by plugin/build.py) is installed: a "Dev" badge in the
       // top bar, linking to the settings, where the update channel goes back to stable. ?>
 <style id="cabin-dev-badge">
@@ -559,7 +573,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var badge = document.createElement('a');
   badge.className = 'tp-dev-badge';
   badge.href = '/Settings/CabinSettings';
-  badge.title = 'Cabin dev build 2026.12.29.0219: a test version, installed because the update channel is set to dev builds. Click to change it.';
+  badge.title = 'Cabin dev build 2026.12.29.0353: a test version, installed because the update channel is set to dev builds. Click to change it.';
   badge.innerHTML = '<i aria-hidden="true"></i><span>Cabin</span><b>Dev</b>';
   // Where it goes: with the sidebar shown, on its own line under Unraid's version (the version
   // row has room for the version and its update notice only); otherwise in
@@ -1116,6 +1130,33 @@ _(Page layout)_:
 > like the Mac's System Settings, a search field and an Icons / List switch. Right-click an item
 > in Settings or Tools to add it to Favourites. Plugins shows a blue dot on each one with an
 > update; click a plugin for its details, Update, Release Notes and Uninstall.
+
+_(User pages)_:
+: <select name="user_view">
+  <?=mk_option($cabin['user_view'] ?? 'mac', "mac", _("Mac settings window"))?>
+  <?=mk_option($cabin['user_view'] ?? 'mac', "unraid", _("Unraid's page"))?>
+  </select>
+
+> A user's page like Users & Groups: the picture and name on top, General, Password and Share
+> Access in a sidebar.
+
+_(VM editor)_:
+: <select name="vm_view">
+  <?=mk_option($cabin['vm_view'] ?? 'mac', "mac", _("Mac settings window"))?>
+  <?=mk_option($cabin['vm_view'] ?? 'mac', "unraid", _("Unraid's page"))?>
+  </select>
+
+> Add / Edit VM with General, CPU & Memory, Machine, Storage, Unraid Shares, Graphics, Sound,
+> Network, USB & PCI Devices and Advanced as cards and a sidebar that jumps to each.
+
+_(System Log)_:
+: <select name="console_view">
+  <?=mk_option($cabin['console_view'] ?? 'mac', "mac", _("Console window"))?>
+  <?=mk_option($cabin['console_view'] ?? 'mac', "unraid", _("Unraid's viewer"))?>
+  </select>
+
+> Tools → System Log like the Mac's Console: All Messages, Errors, Warnings, System, Array and
+> Login with counts in a sidebar, a row per line, and details with Copy for the line you click.
 
 _(Disk pages)_:
 : <select name="device_view">
@@ -1728,6 +1769,11 @@ CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/changelog.json <<'CABIN_PLUGIN_EOF'
 [
  {
+  "version": "2026.12.29.0353",
+  "date": "2026-12-28T22:53:24-05:00",
+  "notes": "- Three more Mac windows (new defaults, each can be switched back in Settings → Cabin):\n  - A user's page (Users → a user, Add User) like Users & Groups: the user's picture and name on top, and General, Password and Share Access in a sidebar.\n  - Add / Edit VM like the container editor: VMs › the VM in the toolbar with the XML / Form view switches, the VM's icon and name, and General, CPU & Memory, Machine, Storage, Unraid Shares, Graphics, Sound, Network, USB & PCI Devices and Advanced as cards with a sidebar that jumps to each.\n  - Tools → System Log like the Mac's Console: All Messages, Errors, Warnings, System, Array and Login with their counts in a sidebar (each sets Unraid's own switches), a row per line with a coloured dot, the time and the process, Find, Lines, Refresh and Download in the toolbar, details with Copy for the line you click, and the list follows new lines unless you've scrolled up."
+ },
+ {
   "version": "2026.12.29.0219",
   "date": "2026-12-28T21:19:40-05:00",
   "notes": "- A disk's page (Main → Disk 1, Cache, Parity …, and the flash drive) is a Mac Get Info window (new default), the companion of the Disk Utility window: Main › the disk in the toolbar, its icon, name, model, size and file system on top, and a sidebar with Disk (Settings, Device Status, Balance, Scrub, Check Filesystem) and SMART (SMART Settings, Self-Test, Attributes, Capabilities, Identity); the flash drive's has Flash Drive, SMB and Boot Menu. Settings are rounded lists; tables and logs sit in rounded frames. Every field and button is Unraid's own. Settings → Cabin → Disk pages goes back to Unraid's page."
@@ -2056,6 +2102,9 @@ share_page_view="mac"
 settings_page_view="mac"
 container_view="mac"
 device_view="mac"
+user_view="mac"
+vm_view="mac"
+console_view="mac"
 apps_style="mac"
 prefetch="yes"
 vm_view="icons"
@@ -7081,6 +7130,204 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-browse.js <<'CABIN_PLUGIN_EO
     const timer = setInterval(function () {
       if (start() || ++tries > 60) clearInterval(timer);
     }, 150);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-console.js <<'CABIN_PLUGIN_EOF'
+/*
+ * Cabin: Tools → System Log like the Mac's Console app. Unraid's log (with Cabin's colouring
+ * from cabin-log.js) becomes a list in a window:
+ *
+ *  Sidebar   All Messages, Errors, Warnings, System, Array, Login, each with its count; picking
+ *            one sets Unraid's own category switches so only those lines show.
+ *  Toolbar   Tools › System Log, the Find field, Log size, Refresh and Download (Unraid's).
+ *  List      one row per line: a coloured dot for its kind, the time, the process and the
+ *            message; click a row to see it whole in the details bar, with Copy.
+ *  Live      Unraid keeps adding lines; the list follows the end unless you have scrolled up.
+ * Settings → Cabin → System Log switches back to Unraid's viewer.
+ */
+(function () {
+  'use strict';
+
+  if (!/^\/Tools\/Syslog\/?$/.test(location.pathname)) return;
+  const root = document.documentElement;
+
+  const VIEWS = [
+    { key: 'all', label: 'All Messages', colours: ['#a3a3ab', '#6c6c74'], svg: '<svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>' },
+    { key: 'error', label: 'Errors', colours: ['#ff7a7a', '#e5383b'], svg: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/></svg>' },
+    { key: 'warn', label: 'Warnings', colours: ['#ffd36b', '#f0a312'], svg: '<svg viewBox="0 0 24 24"><path d="M12 3 2 21h20z"/><path d="M12 10v5M12 18h.01"/></svg>' },
+    { key: 'system', label: 'System', colours: ['#5aa7ff', '#1f6fe5'], svg: '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>' },
+    { key: 'array', label: 'Array', colours: ['#5fd877', '#24a148'], svg: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/></svg>' },
+    { key: 'login', label: 'Login', colours: ['#c58cff', '#8a4ee8'], svg: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>' },
+  ];
+  // Unraid's switch for each kind of line: the label's class names it.
+  const SWITCH = { text: 'lite', error: 'error', warn: 'warn', system: 'system', array: 'array', login: 'login' };
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+
+  function start() {
+    const log = document.querySelector('#displaybox pre.js-fill-available-height, #displaybox pre.up');
+    const controls = document.querySelector('#displaybox .js-syslog-controls');
+    if (!log || !controls || document.querySelector('.cabin-cn')) return false;
+    const content = log.closest('.content') || log.parentElement;
+    const title = content.querySelector(':scope > div.title');
+    const buttons = [...content.querySelectorAll('input[type="button"]')];
+
+    const wrap = el('div', 'cabin-fw cabin-cn');
+    const bar = el('div', 'cabin-dk-bar');
+    const path = el('div', 'cabin-dk-path');
+    const back = el('a', 'cabin-dk-crumb', 'Tools');
+    back.href = '/Tools';
+    path.append(back, el('span', 'cabin-dk-crumb-sep', '›'), el('span', 'cabin-dk-crumb cabin-here', 'System Log'));
+    bar.append(path);
+    // Unraid's controls row (log size, category switches) and Cabin's Find field.
+    const tools = el('div', 'cabin-cn-tools');
+    const find = controls.querySelector('.cabin-find-box');
+    const size = controls.querySelector('#max');
+    if (size) {
+      const sizeBox = el('label', 'cabin-cn-size');
+      sizeBox.append(el('span', '', 'Lines'), size);
+      tools.append(sizeBox);
+    }
+    buttons.filter(function (button) { return /Refresh|Download/i.test(button.value); }).forEach(function (button) { tools.append(button); });
+    if (find) tools.append(find);
+    bar.append(tools);
+
+    const body = el('div', 'cabin-fw-body');
+    const side = el('nav', 'cabin-fw-side');
+    side.setAttribute('aria-label', 'Messages');
+    const sideList = el('div', 'cabin-fw-side-list');
+    side.append(sideList);
+    const main = el('div', 'cabin-fw-main cabin-cn-main');
+    body.append(side, main);
+    const info = el('div', 'cabin-cn-info');
+    info.hidden = true;
+    const status = el('div', 'cabin-dk-status');
+    const count = el('span', 'cabin-dk-count');
+    status.append(count);
+    wrap.append(bar, body, info, status);
+
+    (title || controls).before(wrap);
+    main.append(log);
+    controls.classList.add('cabin-fw-source');
+    if (title) title.classList.add('cabin-fw-source');
+    const rest = buttons.filter(function (button) { return !/Refresh|Download/i.test(button.value); });
+    rest.forEach(function (button) { if (button.parentElement) button.parentElement.classList.add('cabin-cn-rest'); });
+    root.classList.add('cabin-fw-on', 'cabin-cn-page');
+
+    // Sidebar views: each sets Unraid's switches (by pressing them, so its own code runs).
+    function boxFor(kind) {
+      const label = controls.querySelector('.' + SWITCH[kind] + '.label input[type="checkbox"]:not(.ctrl)') || (kind === 'text' ? controls.querySelector('.lite.label input.ctrl[onclick*="highlight"]') : null);
+      return label;
+    }
+    function setSwitch(kind, on) {
+      const box = boxFor(kind);
+      if (box && box.checked !== on) box.click();
+    }
+
+    let current = 'all';
+    const entries = VIEWS.map(function (view) {
+      const entry = el('button', 'cabin-fw-side-item');
+      entry.type = 'button';
+      const symbol = el('span', 'cabin-fw-side-icon cabin-ss-side-icon');
+      symbol.style.background = 'linear-gradient(160deg, ' + view.colours[0] + ', ' + view.colours[1] + ')';
+      symbol.innerHTML = view.svg;
+      const number = el('span', 'cabin-cn-count');
+      entry.append(symbol, el('span', 'cabin-fw-side-label', view.label), number);
+      entry.addEventListener('click', function () { choose(view.key); });
+      sideList.append(entry);
+      return { view: view, entry: entry, number: number };
+    });
+
+    function choose(key) {
+      current = key;
+      Object.keys(SWITCH).forEach(function (kind) { setSwitch(kind, key === 'all' || kind === key); });
+      entries.forEach(function (item) {
+        const on = item.view.key === key;
+        item.entry.classList.toggle('cabin-on', on);
+        item.entry.setAttribute('aria-current', on ? 'true' : 'false');
+      });
+      log.scrollTop = log.scrollHeight;
+      counts();
+    }
+
+    function counts() {
+      const lines = log.children;
+      const tally = { all: 0, error: 0, warn: 0, system: 0, array: 0, login: 0 };
+      for (let index = 0; index < lines.length; index++) {
+        const line = lines[index];
+        if (line.tagName !== 'SPAN') continue;
+        tally.all++;
+        const kind = line.classList.contains('error') ? 'error' : line.classList.contains('warn') ? 'warn' : line.classList.contains('system') ? 'system' : line.classList.contains('array') ? 'array' : line.classList.contains('login') ? 'login' : '';
+        if (kind) tally[kind]++;
+      }
+      entries.forEach(function (item) { item.number.textContent = tally[item.view.key] ? tally[item.view.key].toLocaleString() : ''; });
+      const view = VIEWS.find(function (entry) { return entry.key === current; });
+      count.textContent = (current === 'all' ? tally.all : tally[current]).toLocaleString() + ' ' + (current === 'all' ? 'messages' : view.label.toLowerCase());
+    }
+
+    // Details: click a row to read it whole.
+    let selected = null;
+    log.addEventListener('click', function (event) {
+      const line = event.target.closest('pre > span');
+      if (!line || event.target.closest('a')) return;
+      if (selected) selected.classList.remove('cabin-cn-on');
+      if (selected === line) { selected = null; info.hidden = true; return; }
+      selected = line;
+      line.classList.add('cabin-cn-on');
+      info.textContent = '';
+      const kind = ['error', 'warn', 'system', 'array', 'login'].find(function (name) { return line.classList.contains(name); }) || 'text';
+      const head = el('div', 'cabin-cn-info-head');
+      const time = line.querySelector('.cabin-lt-time');
+      const proc = line.querySelector('.cabin-lt-proc');
+      head.append(el('span', 'cabin-cn-dot cabin-cn-' + kind), el('b', '', proc ? proc.textContent : 'Message'), el('span', '', time ? time.textContent : ''));
+      const copy = el('button', '', 'Copy');
+      copy.type = 'button';
+      copy.addEventListener('click', function () {
+        const text = line.textContent.trim();
+        if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { copy.textContent = 'Copied'; setTimeout(function () { copy.textContent = 'Copy'; }, 1200); });
+      });
+      const close = el('button', 'cabin-fi-close', '×');
+      close.type = 'button';
+      close.setAttribute('aria-label', 'Close');
+      close.addEventListener('click', function () { line.classList.remove('cabin-cn-on'); selected = null; info.hidden = true; });
+      head.append(copy, close);
+      const text = el('pre', 'cabin-cn-info-text');
+      text.textContent = line.textContent.trim();
+      info.append(head, text);
+      info.hidden = false;
+    });
+
+    // Follow the end of the log as lines arrive, unless the reader has scrolled up.
+    let pinned = true;
+    log.addEventListener('scroll', function () { pinned = log.scrollTop + log.clientHeight >= log.scrollHeight - 40; }, { passive: true });
+    let queued = false;
+    new MutationObserver(function () {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () {
+        queued = false;
+        counts();
+        if (pinned) log.scrollTop = log.scrollHeight;
+      });
+    }).observe(log, { childList: true });
+
+    choose('all');
+    return true;
+  }
+
+  function boot() {
+    if (start()) return;
+    let tries = 0;
+    const timer = setInterval(function () { if (start() || ++tries > 40) clearInterval(timer); }, 150);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
@@ -12540,6 +12787,379 @@ cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-tiles.js <<'CABIN_PLUGIN_EOF
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
+})();
+CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-user.js <<'CABIN_PLUGIN_EOF'
+/*
+ * Cabin: a user's page (Users → a user, and Add User) as a Mac settings window, like Users &
+ * Groups in System Settings: the user's picture and name on top, and General, Password and Share
+ * Access (each of Unraid's forms) in a sidebar, one shown at a time. Every field, the picture
+ * drop zone and each Apply are Unraid's own. Settings → Cabin → User pages switches back.
+ */
+(function () {
+  'use strict';
+
+  if (!/^\/Users\/(UserEdit|UserAdd)\/?$/.test(location.pathname)) return;
+  const root = document.documentElement;
+  const NAME = new URLSearchParams(location.search).get('name') || '';
+
+  const SVG = {
+    general: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
+    password: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+    shares: '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+    key: '<svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/></svg>',
+  };
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+
+  function clean(text) {
+    return (text || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function isButtonsList(list) {
+    const fields = [...list.querySelectorAll('input, select, textarea, button')].filter(function (node) { return node.type !== 'hidden'; });
+    return fields.length > 0 && fields.every(function (node) { return node.matches('input[type="submit"], input[type="button"], input[type="reset"], button'); }) &&
+      ![...list.querySelectorAll('dt')].some(function (dt) { return clean(dt.textContent); });
+  }
+
+  function group(panel) {
+    panel.querySelectorAll('dl').forEach(function (list) {
+      list.classList.add('cabin-ss-list');
+      [...list.children].forEach(function (node) { if (node.matches('dt') && !clean(node.textContent)) node.classList.add('cabin-ss-empty'); });
+      if (isButtonsList(list)) list.classList.add('cabin-sp-actions');
+    });
+    const parents = new Set([...panel.querySelectorAll('dl.cabin-ss-list:not(.cabin-sp-actions)')].map(function (list) { return list.parentElement; }));
+    parents.forEach(function (parent) {
+      let run = null;
+      [...parent.children].forEach(function (node) {
+        if (node.matches('dl.cabin-ss-list:not(.cabin-sp-actions)')) {
+          if (!run) { run = el('div', 'cabin-sp-group'); node.before(run); }
+          run.append(node);
+        } else if (node.matches('blockquote.inline_help') && run) {
+          run.append(node);
+        } else if (!node.matches('input[type="hidden"], script, p:empty')) {
+          run = null;
+        }
+      });
+    });
+  }
+
+  /** What a form is about, from what it holds. */
+  function describe(form, index) {
+    if (form.querySelector('input[type="password"]')) return { label: 'Password', svg: SVG.password, colours: ['#ffb44d', '#f07d12'] };
+    if (form.querySelector('table') && /share/i.test(form.textContent)) return { label: 'Share Access', svg: SVG.shares, colours: ['#5aa7ff', '#1f6fe5'] };
+    if (/ssh|key/i.test(clean(form.querySelector('dt') ? form.querySelector('dt').textContent : ''))) return { label: 'SSH Keys', svg: SVG.key, colours: ['#5fd877', '#24a148'] };
+    return index === 0 ? { label: 'General', svg: SVG.general, colours: ['#a3a3ab', '#6c6c74'] } : { label: 'More', svg: SVG.general, colours: ['#c58cff', '#8a4ee8'] };
+  }
+
+  function start() {
+    const box = document.getElementById('displaybox');
+    const content = box && box.querySelector(':scope > .content:not(.tab-content)');
+    if (!content || document.querySelector('.cabin-us')) return false;
+    const forms = [...content.querySelectorAll(':scope > form')].filter(function (form) { return form.querySelector('dl, table'); });
+    if (!forms.length) return false;
+    const title = content.querySelector(':scope > div.title');
+
+    const wrap = el('div', 'cabin-fw cabin-ss cabin-sp cabin-us');
+    const bar = el('div', 'cabin-dk-bar');
+    const path = el('div', 'cabin-dk-path');
+    const back = el('a', 'cabin-dk-crumb', 'Users');
+    back.href = '/Users';
+    path.append(back, el('span', 'cabin-dk-crumb-sep', '›'), el('span', 'cabin-dk-crumb cabin-here', NAME || 'New user'));
+    bar.append(path);
+    const body = el('div', 'cabin-fw-body');
+    const side = el('nav', 'cabin-fw-side');
+    side.setAttribute('aria-label', 'Sections');
+    const sideList = el('div', 'cabin-fw-side-list');
+    side.append(sideList);
+    const main = el('div', 'cabin-fw-main cabin-ss-main');
+    body.append(side, main);
+    wrap.append(bar, body);
+
+    // Header: the user's picture (Unraid's own, or initials) and name, like Users & Groups.
+    const head = el('div', 'cabin-us-head');
+    const avatar = el('span', 'cabin-us-avatar');
+    const picture = content.querySelector('form img[src*="/users/"], form img[src*="user"], form .image img, form img');
+    const initials = el('b', '', (NAME || '?').slice(0, 2).toUpperCase());
+    avatar.append(initials);
+    if (picture && picture.getAttribute('src') && !/user-default|default\.png|avatar-default/i.test(picture.getAttribute('src'))) {
+      const image = el('img');
+      image.alt = '';
+      image.src = picture.src;
+      image.addEventListener('error', function () { image.remove(); });
+      avatar.append(image);
+    }
+    const headText = el('div', 'cabin-us-head-text');
+    const description = content.querySelector('input[name="userDesc"], input[name="description"]');
+    headText.append(el('b', '', NAME || 'New user'), el('span', '', description && clean(description.value) ? clean(description.value) : (NAME === 'root' ? 'Administrator' : 'User')));
+    head.append(avatar, headText);
+    main.append(head);
+
+    (title || forms[0]).before(wrap);
+    if (title) title.classList.add('cabin-fw-source');
+    root.classList.add('cabin-fw-on', 'cabin-sp-page');
+
+    const sections = forms.map(function (form, index) {
+      const about = describe(form, index);
+      const panel = el('section', 'cabin-ss-panel');
+      panel.append(el('h2', 'cabin-ss-heading', about.label));
+      panel.append(form);
+      main.append(panel);
+      group(panel);
+      return { about: about, panel: panel };
+    });
+
+    const entries = sections.map(function (section, index) {
+      const entry = el('button', 'cabin-fw-side-item');
+      entry.type = 'button';
+      const symbol = el('span', 'cabin-fw-side-icon cabin-ss-side-icon');
+      symbol.style.background = 'linear-gradient(160deg, ' + section.about.colours[0] + ', ' + section.about.colours[1] + ')';
+      symbol.innerHTML = section.about.svg;
+      entry.append(symbol, el('span', 'cabin-fw-side-label', section.about.label));
+      entry.addEventListener('click', function () { show(index); });
+      section.panel.addEventListener('change', function () { if (!entry.querySelector('.cabin-ss-dirty')) entry.append(el('span', 'cabin-ss-dirty')); });
+      section.panel.addEventListener('input', function () { if (!entry.querySelector('.cabin-ss-dirty')) entry.append(el('span', 'cabin-ss-dirty')); });
+      sideList.append(entry);
+      return entry;
+    });
+
+    function show(index) {
+      sections.forEach(function (section, at) { section.panel.hidden = at !== index; });
+      head.hidden = index !== 0;
+      entries.forEach(function (entry, at) {
+        entry.classList.toggle('cabin-on', at === index);
+        entry.setAttribute('aria-current', at === index ? 'page' : 'false');
+      });
+    }
+    show(0);
+    return true;
+  }
+
+  function boot() {
+    if (start()) return;
+    let tries = 0;
+    const timer = setInterval(function () { if (start() || ++tries > 30) clearInterval(timer); }, 150);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+CABIN_PLUGIN_EOF
+cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin-vm.js <<'CABIN_PLUGIN_EOF'
+/*
+ * Cabin: Add / Edit VM as a Mac settings window, like the container editor (cabin-container.js).
+ * Unraid's VM form is a run of small two-column tables that its scripts show, hide, add to
+ * (another vDisk, share, graphics card, network …) and swap for the XML view, so the form stays
+ * whole and in order. Cabin puts it in a window with VMs › the VM's name in the toolbar and the
+ * form / XML switches beside it, adds a header with the VM's icon and name, inserts section
+ * titles (General, CPU & Memory, Machine, Storage, Unraid Shares, Graphics, Sound, Network,
+ * USB & PCI Devices, Advanced) with the rows between them in rounded cards, and lists the
+ * sections in a sidebar that scrolls to each one. Create / Update, Cancel and everything else
+ * are Unraid's own. Settings → Cabin → VM editor switches back to Unraid's page.
+ */
+(function () {
+  'use strict';
+
+  if (!/^\/VMs\/(AddVM|UpdateVM)\/?$/.test(location.pathname)) return;
+  const root = document.documentElement;
+
+  const SVG = {
+    general: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h6"/></svg>',
+    cpu: '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>',
+    machine: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
+    storage: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/></svg>',
+    shares: '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+    graphics: '<svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="9" cy="12" r="2.5"/><circle cx="16" cy="12" r="2.5"/></svg>',
+    sound: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg>',
+    network: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
+    devices: '<svg viewBox="0 0 24 24"><rect x="7" y="8" width="10" height="13" rx="2"/><path d="M9 8V3h6v5"/></svg>',
+    advanced: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>',
+  };
+
+  // Where each section starts: the first label of a table.
+  const PLAN = [
+    { key: 'general', label: 'General', at: /^Name:?$/i, colours: ['#a3a3ab', '#6c6c74'] },
+    { key: 'cpu', label: 'CPU & Memory', at: /^CPU Mode/i, colours: ['#ff7a7a', '#e5383b'] },
+    { key: 'machine', label: 'Machine', at: /^Machine:?$/i, colours: ['#a3a3ab', '#6c6c74'] },
+    { key: 'storage', label: 'Storage', at: /^(OS Install ISO|Primary vDisk)/i, colours: ['#ffb44d', '#f07d12'] },
+    { key: 'shares', label: 'Unraid Shares', at: /^Unraid Share/i, colours: ['#5aa7ff', '#1f6fe5'] },
+    { key: 'graphics', label: 'Graphics', at: /^Graphics Card/i, colours: ['#c58cff', '#8a4ee8'] },
+    { key: 'sound', label: 'Sound', at: /^Sound Card/i, colours: ['#ff7aa8', '#e0408a'] },
+    { key: 'network', label: 'Network', at: /^Network (MAC|Source|Bridge)/i, colours: ['#5aa7ff', '#1f6fe5'] },
+    { key: 'devices', label: 'USB & PCI Devices', at: /^USB Devices/i, colours: ['#5fd877', '#24a148'] },
+    { key: 'advanced', label: 'Advanced', at: /^QEMU Command Line/i, colours: ['#a3a3ab', '#6c6c74'] },
+  ];
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+
+  function clean(text) {
+    return (text || '').replace(/\s+/g, ' ').trim();
+  }
+
+  /** A table's label: the first cell of its first labelled row (the Name table opens with a
+   *  hidden "Rename disabled" row, and the third column holds the inline XML). */
+  function firstLabel(table) {
+    const row = [...(table.rows || [])].find(function (one) { return one.cells[0] && clean(one.cells[0].textContent); });
+    return row ? clean(row.cells[0].textContent) : '';
+  }
+
+  function start() {
+    const form = document.getElementById('vmform');
+    if (!form || document.querySelector('.cabin-vme')) return false;
+    const tables = [...form.querySelectorAll('table')];
+    const nameTable = tables.find(function (table) { return /^Name:?$/i.test(firstLabel(table)); });
+    if (!nameTable) return false;
+    const holder = nameTable.parentElement;
+    const content = form.closest('.content') || form.parentElement;
+    const title = content.querySelector(':scope > div.title');
+
+    // Window
+    const wrap = el('div', 'cabin-fw cabin-ss cabin-ce cabin-vme');
+    const bar = el('div', 'cabin-dk-bar');
+    const path = el('div', 'cabin-dk-path');
+    const back = el('a', 'cabin-dk-crumb', 'VMs');
+    back.href = '/VMs';
+    const nameInput = nameTable.querySelector('input');
+    const here = el('span', 'cabin-dk-crumb cabin-here');
+    path.append(back, el('span', 'cabin-dk-crumb-sep', '›'), here);
+    bar.append(path);
+    // Unraid's "Hide inline xml" / "Form View" switches go to the toolbar.
+    const switches = tables.find(function (table) { return /Form View|XML/i.test(table.textContent) && table.querySelector('input[type="checkbox"], .switch-button-background, .slider'); });
+    if (switches) {
+      const holderSwitches = el('div', 'cabin-ce-view cabin-vme-switches');
+      holderSwitches.append(switches);
+      bar.append(holderSwitches);
+    }
+    const body = el('div', 'cabin-fw-body');
+    const side = el('nav', 'cabin-fw-side');
+    side.setAttribute('aria-label', 'Sections');
+    const sideList = el('div', 'cabin-fw-side-list');
+    side.append(sideList);
+    const main = el('div', 'cabin-fw-main cabin-ss-main cabin-ce-main');
+    body.append(side, main);
+    wrap.append(bar, body);
+
+    // Header: the VM's icon (Unraid's icon picker image) and name.
+    const head = el('div', 'cabin-ce-head');
+    const art = el('span', 'cabin-ce-icon cabin-vme-icon');
+    const image = el('img');
+    image.alt = '';
+    art.append(image);
+    const headText = el('div', 'cabin-ce-head-text');
+    const headName = el('b');
+    const headSub = el('span');
+    headText.append(headName, headSub);
+    head.append(art, headText);
+    const iconPicker = form.querySelector('.template_img_parent img, #template_img, img[title*="Icon" i], img.vmicon');
+    function refreshHead() {
+      const name = clean(nameInput && nameInput.value) || (/AddVM/.test(location.pathname) ? 'New VM' : 'VM');
+      if (headName.textContent !== name) { headName.textContent = name; here.textContent = name; }
+      const template = new URLSearchParams(location.search).get('template');
+      const sub = /AddVM/.test(location.pathname) ? 'New virtual machine' + (template ? ' · ' + template : '') : 'Virtual machine';
+      if (headSub.textContent !== sub) headSub.textContent = sub;
+      const src = iconPicker && iconPicker.getAttribute('src') ? iconPicker.src : '';
+      if (src && image.src !== src) image.src = src;
+    }
+    if (nameInput) nameInput.addEventListener('input', refreshHead);
+
+    form.before(wrap);
+    main.append(head, form);
+    if (title) title.classList.add('cabin-fw-source');
+    root.classList.add('cabin-fw-on', 'cabin-ce-page', 'cabin-vme-page');
+
+    // The icon / autostart table (before the sections) joins General.
+    const intro = tables.find(function (table) { return /^Icon:?$/i.test(firstLabel(table)); });
+
+    // Section titles and cards inside the holder of the form's tables.
+    const sections = [];
+    let card = null;
+    [...holder.children].forEach(function (node) {
+      const label = node.matches('table') ? firstLabel(node) : '';
+      const part = label && PLAN.find(function (entry) { return entry.at.test(label) && !sections.some(function (section) { return section.part === entry; }); });
+      if (part) {
+        const heading = el('h3', 'cabin-ce-section', part.label);
+        node.before(heading);
+        card = el('div', 'cabin-ce-card cabin-vme-card');
+        heading.after(card);
+        sections.push({ part: part, heading: heading, card: card });
+        if (part.key === 'general' && intro && intro.parentElement !== holder) card.append(intro);
+      }
+      // The rows of buttons (Create / Cancel …) stay outside the cards.
+      if (node.matches('table') && node.querySelector('input[type="submit"], input[type="button"], button') && !node.querySelector('select, input[type="text"]')) {
+        node.classList.add('cabin-vme-buttons');
+        card = null;
+        return;
+      }
+      if (card && node !== card && !node.matches('h3.cabin-ce-section')) card.append(node);
+    });
+
+    const entries = sections.map(function (section) {
+      const entry = el('button', 'cabin-fw-side-item');
+      entry.type = 'button';
+      const symbol = el('span', 'cabin-fw-side-icon cabin-ss-side-icon');
+      symbol.style.background = 'linear-gradient(160deg, ' + section.part.colours[0] + ', ' + section.part.colours[1] + ')';
+      symbol.innerHTML = SVG[section.part.key];
+      entry.append(symbol, el('span', 'cabin-fw-side-label', section.part.label));
+      entry.addEventListener('click', function () {
+        section.heading.scrollIntoView({ behavior: root.classList.contains('cabin-motion-none') ? 'auto' : 'smooth', block: 'start' });
+      });
+      sideList.append(entry);
+      return entry;
+    });
+
+    function sync() {
+      sections.forEach(function (section, index) {
+        const shown = [...section.card.children].some(function (node) { return node.offsetParent !== null; });
+        section.heading.hidden = !shown;
+        section.card.classList.toggle('cabin-ce-empty', !shown);
+        entries[index].hidden = !shown;
+      });
+    }
+
+    let ticking = false;
+    function spy() {
+      ticking = false;
+      let current = 0;
+      sections.forEach(function (section, index) {
+        if (!section.heading.hidden && section.heading.getBoundingClientRect().top < innerHeight * 0.35) current = index;
+      });
+      entries.forEach(function (entry, index) {
+        entry.classList.toggle('cabin-on', index === current);
+        entry.setAttribute('aria-current', index === current ? 'true' : 'false');
+      });
+    }
+    window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(spy); } }, { passive: true });
+
+    let queued = false;
+    new MutationObserver(function () {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () { queued = false; sync(); spy(); refreshHead(); });
+    }).observe(form, { attributes: true, attributeFilter: ['style', 'class', 'src'], subtree: true, childList: true });
+    refreshHead();
+    sync();
+    spy();
+    return true;
+  }
+
+  function boot() {
+    if (start()) return;
+    let tries = 0;
+    const timer = setInterval(function () { if (start() || ++tries > 40) clearInterval(timer); }, 150);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
 })();
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/scripts/cabin.js <<'CABIN_PLUGIN_EOF'
@@ -24978,6 +25598,383 @@ cat > /usr/local/emhttp/plugins/Cabin/styles/cabin-layout.css <<'CABIN_PLUGIN_EO
         gap: 0.8rem;
         margin: 0 0 1.2rem;
     }
+}
+
+/* ==========================================================================
+   A user's page (scripts/cabin-user.js), like Users & Groups.
+   ========================================================================== */
+:root:is(.Theme--black, .Theme--white) {
+    & .cabin-us-head {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.8rem;
+        margin: 0.4rem 0 2rem;
+        text-align: center;
+    }
+
+    & .cabin-us-head[hidden] {
+        display: none;
+    }
+
+    & .cabin-us-avatar {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 8.8rem;
+        height: 8.8rem;
+        overflow: hidden;
+        border-radius: 50%;
+        color: #fff;
+        background: linear-gradient(160deg, #a3a3ab, #6c6c74);
+        box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06), 0 4px 14px rgb(0 0 0 / 0.2);
+        font: 600 3rem/1 var(--tp-font-heading);
+    }
+
+    & .cabin-us-avatar img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    & .cabin-us-head-text {
+        display: flex;
+        flex-direction: column;
+        gap: 0.3rem;
+    }
+
+    & .cabin-us-head-text b {
+        font: 600 2.2rem/1.2 var(--tp-font-heading);
+    }
+
+    & .cabin-us-head-text span {
+        color: var(--tp-muted);
+        font-size: 1.3rem;
+    }
+
+    & .cabin-us .cabin-ss-panel table.unraid {
+        width: 100%;
+        margin: 0 0 1.2rem;
+        overflow: hidden;
+        border: 1px solid var(--tp-border);
+        border-radius: 12px;
+    }
+}
+
+/* ==========================================================================
+   Add / Edit VM (scripts/cabin-vm.js): the container editor's window around Unraid's tables.
+   ========================================================================== */
+:root:is(.Theme--black, .Theme--white) {
+    & .cabin-vme-switches table {
+        width: auto;
+        margin: 0;
+    }
+
+    & .cabin-vme-switches {
+        flex: none;
+        overflow: visible;
+    }
+
+    & .cabin-vme-switches td {
+        padding: 0 0.4rem !important;
+        border: 0 !important;
+        white-space: nowrap;
+    }
+
+    & .cabin-vme-switches td > span {
+        display: inline-flex !important;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.4rem 1.2rem;
+    }
+
+    & .cabin-vme-switches td:first-child:empty {
+        display: none;
+    }
+
+    & .cabin-vme-icon {
+        background: color-mix(in srgb, var(--tp-text) 8%, transparent);
+    }
+
+    & .cabin-vme-icon img {
+        width: 72%;
+        height: 72%;
+        object-fit: contain;
+    }
+
+    & .cabin-vme-icon img:not([src]) {
+        display: none;
+    }
+
+    /* Each table in a card is a run of rows: label on the left, setting on the right. */
+    & .cabin-vme-card table {
+        width: 100% !important;
+        margin: 0 !important;
+        border-collapse: collapse;
+        table-layout: auto !important;
+    }
+
+    & .cabin-vme-card table tr {
+        border-bottom: 1px solid var(--tp-border);
+    }
+
+    & .cabin-vme-card > :last-child table tr:last-child,
+    & .cabin-vme-card > table:last-child tr:last-child {
+        border-bottom: 0;
+    }
+
+    & .cabin-vme-card table td {
+        padding: 0.9rem 1.4rem !important;
+        border: 0 !important;
+        vertical-align: middle;
+    }
+
+    & .cabin-vme-card table td:first-child:not(:only-child) {
+        width: 30% !important;
+        min-width: 17rem !important;
+        overflow: visible;
+        color: var(--tp-text);
+        font-weight: 500;
+        white-space: normal;
+        text-overflow: clip;
+    }
+
+    & .cabin-vme-card :is(div, span):empty {
+        display: none;
+    }
+
+    & .cabin-vme-buttons {
+        width: 100% !important;
+        margin: 1.6rem 0 0 !important;
+    }
+
+    & .cabin-vme-buttons td {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 0.8rem;
+        padding: 0 !important;
+        border: 0 !important;
+    }
+
+    & .cabin-vme-main hr {
+        display: none;
+    }
+
+    @media (max-width: 860px) {
+        & .cabin-vme-card table td:first-child:not(:only-child) {
+            width: auto;
+        }
+
+        & .cabin-vme-card table tr {
+            display: flex;
+            flex-direction: column;
+        }
+
+        & .cabin-vme-card table td {
+            padding: 0.5rem 1rem !important;
+        }
+    }
+}
+
+/* ==========================================================================
+   System Log like Console (scripts/cabin-console.js).
+   ========================================================================== */
+:root:is(.Theme--black, .Theme--white) {
+    & .cabin-cn .cabin-dk-bar {
+        flex-wrap: wrap;
+    }
+
+    & .cabin-cn-tools {
+        display: flex;
+        flex: 1 1 auto;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 0.8rem;
+    }
+
+    & .cabin-cn-tools > input[type="button"] {
+        margin: 0;
+    }
+
+    & .cabin-cn-size {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.6rem;
+        color: var(--tp-muted);
+        font-size: 1.2rem;
+    }
+
+    & .cabin-cn-size input {
+        width: 8rem;
+        margin: 0;
+    }
+
+    & .cabin-cn-tools .cabin-find-box {
+        width: min(26rem, 100%);
+    }
+
+    & .cabin-cn-count {
+        margin-left: auto;
+        color: var(--tp-muted);
+        font-size: 1.15rem;
+        font-variant-numeric: tabular-nums;
+    }
+
+    & .cabin-cn-main {
+        padding: 0 !important;
+    }
+
+    & .cabin-cn-rest {
+        display: none;
+    }
+
+    /* The log as Console's list: a row per line. */
+    & .cabin-cn pre.js-fill-available-height,
+    & .cabin-cn pre.up {
+        height: min(70vh, 72rem) !important;
+        max-height: none !important;
+        margin: 0;
+        padding: 0;
+        overflow: auto;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        font: 400 1.22rem/1.45 var(--tp-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    }
+
+    & .cabin-cn pre > span {
+        position: relative;
+        display: block;
+        margin: 0 !important;
+        padding: 0.45rem 1.4rem 0.45rem 3rem !important;
+        border-left: 0 !important;
+        border-bottom: 1px solid color-mix(in srgb, var(--tp-border) 60%, transparent);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        cursor: default;
+    }
+
+    & .cabin-cn pre > span:nth-child(even) {
+        background: color-mix(in srgb, var(--tp-text) 2.5%, transparent);
+    }
+
+    & .cabin-cn pre > span:hover {
+        background: color-mix(in srgb, var(--tp-text) 6%, transparent);
+    }
+
+    & .cabin-cn pre > span.cabin-cn-on {
+        background: color-mix(in srgb, var(--tp-primary) 18%, transparent);
+    }
+
+    & .cabin-cn pre > span::before,
+    & .cabin-cn-dot {
+        position: absolute;
+        top: 0.95rem;
+        left: 1.3rem;
+        width: 0.8rem;
+        height: 0.8rem;
+        border-radius: 50%;
+        background: color-mix(in srgb, var(--tp-muted) 45%, transparent);
+        content: "";
+    }
+
+    & .cabin-cn pre > span:is(.error)::before, & .cabin-cn-dot.cabin-cn-error { background: #e5484d; }
+    & .cabin-cn pre > span:is(.warn)::before, & .cabin-cn-dot.cabin-cn-warn { background: #f0a312; }
+    & .cabin-cn pre > span:is(.system)::before, & .cabin-cn-dot.cabin-cn-system { background: #3b82f6; }
+    & .cabin-cn pre > span:is(.array)::before, & .cabin-cn-dot.cabin-cn-array { background: #30a46c; }
+    & .cabin-cn pre > span:is(.login)::before, & .cabin-cn-dot.cabin-cn-login { background: #a855f7; }
+
+    & .cabin-cn pre .cabin-lt-host {
+        display: none;
+    }
+
+    & .cabin-cn pre .cabin-lt-time {
+        display: inline-block;
+        min-width: 13ch;
+        margin-right: 1.2rem;
+        color: var(--tp-muted);
+        font-variant-numeric: tabular-nums;
+    }
+
+    & .cabin-cn pre .cabin-lt-proc {
+        display: inline-block;
+        min-width: 12ch;
+        font-weight: 600;
+    }
+
+    /* Details of the picked line. */
+    & .cabin-cn-info {
+        position: relative;
+        padding: 1.2rem 1.6rem;
+        border-top: 1px solid var(--tp-border);
+        background: color-mix(in srgb, var(--tp-subtle) 40%, var(--tp-elevated));
+    }
+
+    & .cabin-cn-info[hidden] {
+        display: none;
+    }
+
+    & .cabin-cn-info-head {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        padding-left: 1.6rem;
+    }
+
+    & .cabin-cn-info-head .cabin-cn-dot {
+        top: 50%;
+        left: 0;
+        transform: translateY(-50%);
+    }
+
+    & .cabin-cn-info-head span:not(.cabin-cn-dot) {
+        color: var(--tp-muted);
+        font-size: 1.2rem;
+    }
+
+    & .cabin-cn-info-head button:not(.cabin-fi-close) {
+        height: 2.8rem;
+        margin: 0 0 0 auto;
+        padding: 0 1.2rem;
+    }
+
+    & .cabin-cn-info-head .cabin-fi-close {
+        position: static;
+    }
+
+    & .cabin-cn-info-text {
+        max-height: 16rem;
+        margin: 0.8rem 0 0;
+        padding: 0;
+        overflow: auto;
+        border: 0;
+        background: transparent;
+        font: 400 1.25rem/1.5 var(--tp-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+
+    @media (max-width: 860px) {
+        & .cabin-cn pre .cabin-lt-time {
+            display: block;
+        }
+
+        & .cabin-cn-tools {
+            justify-content: flex-start;
+        }
+    }
+}
+
+/* The VM form sits a few boxes deep, and some of them scroll on their own; none may, or the
+   window's toolbar and sidebar couldn't stay put while the page scrolls. */
+:root.cabin-vme-page:is(.Theme--black, .Theme--white) #displaybox :is(.content, .content--non-responsive, .domain):has(.cabin-vme) {
+    overflow: visible;
 }
 CABIN_PLUGIN_EOF
 cat > /usr/local/emhttp/plugins/Cabin/styles/enhance.css <<'CABIN_PLUGIN_EOF'
@@ -38198,7 +39195,7 @@ cat > /boot/config/plugins/Cabin/stats.cron <<'CABIN_PLUGIN_EOF'
 CABIN_PLUGIN_EOF
 /usr/bin/php /usr/local/emhttp/plugins/Cabin/scripts/schedule.php
 echo ""
-echo "Cabin 2026.12.29.0219 is installed."
+echo "Cabin 2026.12.29.0353 is installed."
 echo "Settings: Settings > User Utilities > Cabin"
 echo ""
 ]]>
